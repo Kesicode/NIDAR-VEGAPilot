@@ -88,8 +88,8 @@ Because `thejas32/link.lds` maps all code and data into **256 KB SRAM** (`250 KB
 | **Safety Headroom** | `>= 54 KB` | Unallocated margin within 250–256 KB SRAM |
 
 **Soft-Float CPU Budget (`RV32IM @ 100 MHz`, `4000 us` per `250 Hz` frame):**
-- Single-precision `float` software add/mul takes ~30–80 cycles (~0.3–0.8 us).
-- Target inner-loop budget: `< 1,200 us` (`< 30%` CPU load at `250 Hz`), leaving `> 70%` headroom for UART/SPI I/O, GNSS parsing, MAVLink framing, and logging. Verified via host cycle profiling and QEMU/hardware timing before Phase 7 flight.
+- Single-precision `float` software add/mul is estimated at ~30–80 cycles (~0.3–0.8 us) as an **unmeasured engineering hypothesis** (not yet benchmarked on ARIES v3 silicon).
+- Design target inner-loop budget: `< 1,200 us` (`< 30%` CPU load at `250 Hz`), with `> 70%` **planned headroom** (not measured or demonstrated available execution time) for UART/SPI I/O, GNSS parsing, MAVLink framing, and logging. QEMU `RV32IM` is suitable only for functional testing and instruction-count analysis—QEMU instruction counts do **not** establish actual ARIES v3 processor cycles or WCET. Actual execution timing must be measured on ARIES v3 hardware (or using a validated cycle-accurate processor model) before Phase 7 flight, and the `250 Hz` timing target remains provisional until that validation.
 
 ---
 

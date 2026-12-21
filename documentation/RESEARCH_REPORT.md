@@ -187,7 +187,7 @@ Measured directly on the target workstation (`c:\Users\HP\Desktop\drone`):
 | Risk | Severity | Mitigation |
 | :--- | :--- | :--- |
 | **256 KB SRAM overflow** (code + data + stack all share SRAM) | **High** | Pure C99 firmware, `-Os`/`-O2` with `-ffunction-sections -fdata-sections --gc-sections`, static allocation only (`no malloc`), strict `.elf` size CI gate (<180 KB). |
-| **No FPU on RV32IM (100 MHz)** causing loop overruns | **High** | 32-bit `float` only (no `double`), minimal trig per tick, benchmark cycle counts in QEMU RV32IM or hardware once received; keep inner loop at 250 Hz if needed. |
+| **No FPU on RV32IM (100 MHz)** causing loop overruns | **High** | 32-bit `float` only (no `double`), minimal trig per tick, use QEMU `RV32IM` for functional/instruction-count checks only and measure actual processor cycles/WCET on ARIES v3 hardware (or a validated cycle-accurate model); keep `250 Hz` target provisional until validated. |
 | **Unknown organizer-prescribed IMU & RC protocols** | **Medium** | Abstract sensor/RC drivers behind clean HAL/driver interfaces (`imu_driver_t`, `rc_driver_t`) so swapping ICM-42688-P / MPU-6050 / BMI088 or SBUS / CRSF / PPM requires only one driver file. |
 | **Host RAM exhaustion (3.8 GB Windows 10)** | **High** | Do NOT install Gazebo/Docker; use lightweight Python 6-DOF + C DLL SIL + single-process FastAPI + Vite dev/prod build. |
 | **C-DAC GitLab `vega-sdk` access delay** | **Medium** | Use public `riscv-vega/vega-bsp` (`thejas32` headers + `link.lds` + `riscv32-vega-elf-gcc` Windows toolchain) immediately while applying for `cdac-vega` GitLab access. |
@@ -203,3 +203,26 @@ Measured directly on the target workstation (`c:\Users\HP\Desktop\drone`):
   - **Backend:** Python 3.11 + **FastAPI** + **WebSockets** + **SQLite** + `pymavlink` / simulation adapter.
   - **Frontend:** **React 18 + TypeScript + Vite + Tailwind CSS + MapLibre GL JS** (with offline-capable grid/tile fallback since competition prohibits internet during missions!).
 - **Testing & QA:** **Unity (C)** or lightweight pure-C test harness for firmware unit tests + **pytest** for SIL, 12 scenarios, and safety-case verification.
+
+---
+
+## 9. B4 Reference Investigation & Errata Addendum (2026-12-21)
+
+A source-level inspection of seven reference repositories (`betaflight/betaflight`, `espressif/esp-drone`, `Frapais/Sprig-Drone`, `iNavFlight/inav`, `ArduPilot/ardupilot`, `PX4/PX4-Autopilot`, and `dennis-sabu/vega-zephyr-fc`) was performed prior to B4 implementation. Full repository SHAs and license details are tracked in [THIRD_PARTY_COMPONENTS.md](THIRD_PARTY_COMPONENTS.md).
+
+### 9.1 `dennis-sabu/vega-zephyr-fc` (`a5438cb218c387ec7acadf8b1c790f853cd5bb68`) Hardware & Driver Findings
+1. **THEJAS32 I2C 16-Byte Limit (SDK/Driver-Reported):** `zephyr/module/drivers/i2c/i2c_thejas32.c` enforces `THEJAS32_I2C_MAX_READ_LEN = 16`, citing the native C-DAC VEGA SDK bounds check (`i2c_start()` / `i2c_data_read()`). This is an **SDK/driver-reported limit**, not independently silicon-verified in a datasheet; it remains **pending hardware verification** on ARIES v3.
+2. **PWM Unit Bug & Active Output Path (`esc_pwm.c` vs. `mixer.c`):** `esc_init()` (`zephyr/app/src/actuators/esc_pwm.c`) calls `pwm_set_cycles(s_pwm_dev, ch, ESC_PWM_PERIOD_NS, disarm_pulse_ns, 0)`, erroneously passing nanoseconds (`2500000`, `900000`) to a cycles API. Immediately afterward in `main()`, `mixer_init()` -> `mixer_disarm()` (`zephyr/app/src/control/mixer.c`) reconfigures channels `0..3` using `pwm_set()` (nanoseconds API). Furthermore, `esc_write_pulses()` is only called by `esc_set_armed()` and is **never** called in `main.c` or `flight_control_thread()`; active flight-control motor updates run exclusively through `mixer_apply_output()` via `pwm_set()`.
+3. **UART2 Sharing Conflict:** `zephyr/app/boards/aries_v3.overlay` routes `zephyr,console`, `zephyr,shell-uart`, and `telemetry-uart` all to `&uart2` (`115200` baud). `zephyr/app/prj.conf` enables `CONFIG_LOG=y`, `CONFIG_LOG_MODE_DEFERRED=y`, and `CONFIG_LOG_BACKEND_UART=y`, causing console output, deferred Zephyr logs, and `send_telemetry_packet()` (`$VEGA,...` CSV) to collide on `UART2`. Note that `CONFIG_SHELL` is **not** enabled in `prj.conf`, so no interactive shell is compiled in despite the `zephyr,shell-uart` DeviceTree property.
+4. **Watchdog Absent:** Hardware watchdog support is **completely absent** in the inspected `vega-zephyr-fc` revision (zero occurrences of `watchdog`/`wdt` in source, `prj.conf`, `aries_v3.overlay`, or `zephyr/module/drivers/`).
+
+### 9.2 Verified Hardware Constraints vs. Unmeasured Performance Hypotheses
+- **Verified Constraints:** ARIES v3 / THEJAS32 provides **256 KB total internal SRAM** (shared by `.text`, `.rodata`, `.data`, `.bss`, stack, and heap) and a **100 MHz `RV32IM` core without a hardware FPU** (`-march=rv32im -mabi=ilp32`).
+- **Unmeasured Hypotheses:** Claims regarding whether dynamic FFT/RPM notch filtering or full EKF estimators (`EKF2`/`EKF3`) exceed the `4,000 us` (`250 Hz`) CPU budget on `RV32IM` are **engineering hypotheses, not measured benchmarks**. While QEMU `RV32IM` is suitable for functional testing and instruction-count analysis, QEMU instruction counts do **not** establish actual ARIES v3 processor cycles or WCET; actual execution timing must be measured on ARIES v3 hardware or using a validated cycle-accurate processor model. Lightweight PT1/2nd-order Butterworth filters and complementary fusion are chosen as conservative B4 baselines, and the `250 Hz` timing target remains provisional until Phase 7 target WCET and memory validation.
+
+### 9.3 Coordinate Frame & Unit Differences Across Reference Autopilots
+When studying upstream algorithms, frame and unit translations MUST be applied explicitly:
+- **PX4-Autopilot (`f2d7c07b`):** Body **FRD**, World **NED**, SI units (`rad`, `rad/s`, `m`, `m/s`) — matches VEGAPILOT's frozen [INTERFACE_CONTRACTS.md](INTERFACE_CONTRACTS.md).
+- **ArduPilot (`bcc7aaf5`):** Body **FRD**, World **NED**, `rad` / `rad/s` in `AC_AttitudeControl` and `AP_MotorsMatrix` (with `AP_Baro` / `AC_PosControl` using `m` / `m/s` / `cm` depending on layer).
+- **iNav (`940ed9b7`):** Body **FLU** (Forward-Left-Up), raw earth matrix **NWU** converted to **NEU** via Y-negation (`imuTransformVectorBodyToEarth`), `rad/s` gyro, `cm/s^2` accel, decidegrees (`0.1 deg`) Euler, `cm` navigation.
+- **Betaflight (`533e61ed`):** Body **FLU** / **NWU** earth frame in `imu.c`, `rad/s` gyro in Mahony, decidegrees (`0.1 deg`) Euler, **ENU** `cm` in `position_estimator.c`.
