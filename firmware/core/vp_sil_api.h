@@ -29,6 +29,7 @@ typedef struct {
     uint32_t heartbeat_ticks;
     uint16_t pwm_us[VP_MOTOR_COUNT];
     float motor_norm[VP_MOTOR_COUNT];
+    uint32_t pwm_rejected_count;
 } vp_sil_status_t;
 
 VP_SIL_API int32_t vp_sil_init(void);
@@ -49,6 +50,7 @@ VP_SIL_API int32_t vp_sil_command_disarm(bool force_emergency);
 VP_SIL_API int32_t vp_sil_command_mode(uint8_t mode);
 VP_SIL_API void vp_sil_command_emergency_stop(void);
 VP_SIL_API int32_t vp_sil_clear_emergency_stop(void);
+VP_SIL_API int32_t vp_sil_test_write_raw_pwm(uint16_t m0, uint16_t m1, uint16_t m2, uint16_t m3);
 
 VP_SIL_API void vp_sil_get_status(vp_sil_status_t *out);
 

@@ -306,3 +306,60 @@ def test_gnss_loss_blocks_and_degrades_auto_modes():
     assert st.flight_mode == 5  # VP_MODE_LAND
     assert (st.failsafe_flags & (1 << 4)) != 0  # VP_FS_GNSS_LOSS
     assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+
+def test_hal_motor_output_authorization_blocks_prohibited_states():
+    lib = load_sil()
+    assert lib.vp_sil_init() == 0
+    st = VpSilStatus()
+
+    # 1. BOOT_INIT: direct HAL PWM write must be rejected
+    assert lib.vp_sil_test_write_raw_pwm(1600, 1600, 1600, 1600) == -5  # VP_ERR_SAFETY_LOCK
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 0
+    assert st.pwm_rejected_count == 1
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+    # 2. PREARM_FAIL (high throttle): direct HAL PWM write rejected
+    feed_nominal_sensors(lib, 20000, throttle=0.5)
+    lib.vp_sil_step(20000)
+    assert lib.vp_sil_test_write_raw_pwm(1600, 1600, 1600, 1600) == -5
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 1
+    assert st.pwm_rejected_count == 2
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+    # 3. DISARMED: direct HAL PWM write rejected
+    feed_nominal_sensors(lib, 40000, throttle=0.0)
+    lib.vp_sil_step(20000)
+    assert lib.vp_sil_test_write_raw_pwm(1600, 1600, 1600, 1600) == -5
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 2
+    assert st.pwm_rejected_count == 3
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+    # 4. ARMED: authorized write succeeds
+    assert lib.vp_sil_command_arm() == 0
+    lib.vp_sil_set_landed(False)
+    assert lib.vp_sil_test_write_raw_pwm(1450, 1450, 1450, 1450) == 0
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert list(st.pwm_us) == [1450, 1450, 1450, 1450]
+
+    # 5. FAILSAFE_ACTIVE (critical battery): raw HAL PWM write rejected and forced to 1000 us
+    feed_nominal_sensors(lib, 60000, throttle=0.4)
+    lib.vp_sil_set_battery(60000, 13.0, 10.0, 5.0, True)
+    lib.vp_sil_step(20000)
+    assert lib.vp_sil_test_write_raw_pwm(1600, 1600, 1600, 1600) == -5
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 4
+    assert st.pwm_rejected_count == 4
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+    # 6. EMERGENCY_STOP: raw HAL PWM write rejected and forced to 1000 us
+    lib.vp_sil_command_emergency_stop()
+    assert lib.vp_sil_test_write_raw_pwm(1700, 1700, 1700, 1700) == -5
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 5
+    assert st.pwm_rejected_count == 5
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+

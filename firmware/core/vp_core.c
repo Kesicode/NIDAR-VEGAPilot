@@ -73,6 +73,10 @@ static void task_safety_supervisor(uint32_t now_us, void *ctx) {
     core->supervisor_ticks++;
 }
 
+static bool core_motor_auth_cb(const void *ctx) {
+    return vp_safety_motors_allowed((const vp_safety_ctx_t *)ctx);
+}
+
 static void task_heartbeat(uint32_t now_us, void *ctx) {
     vp_core_state_t *core = (vp_core_state_t *)ctx;
     if (core == NULL) {
@@ -98,6 +102,7 @@ vp_status_t vp_core_init(vp_core_state_t *core) {
     }
 
     vp_safety_init(&core->safety);
+    vp_hal_pwm_set_auth_callback(core_motor_auth_cb, &core->safety);
     vp_mixer_output_disarmed(&core->motors);
     vp_scheduler_init(&core->scheduler);
 

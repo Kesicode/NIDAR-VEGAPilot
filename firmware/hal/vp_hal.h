@@ -6,6 +6,9 @@
 #include <stdint.h>
 #include "vp_types.h"
 
+/* Authorization predicate evaluated by HAL before permitting non-disarmed PWM */
+typedef bool (*vp_hal_motor_auth_fn_t)(const void *ctx);
+
 /* Initialize HAL backend. Must be called once at startup before scheduler. */
 vp_status_t vp_hal_init(void);
 
@@ -17,8 +20,16 @@ uint32_t vp_hal_millis(void);
 void vp_hal_watchdog_kick(void);
 bool vp_hal_watchdog_tripped(void);
 
-/* Motor PWM outputs (safety-gated in firmware core & mixer) */
+/*
+ * Motor PWM outputs (fail-closed authorization contract):
+ * - No authorization callback registered OR callback returns false ->
+ *   vp_hal_pwm_write_us() MUST force all channels to VP_PWM_DISARMED_US (1000 us)
+ *   and return VP_ERR_SAFETY_LOCK.
+ * - Desktop SIL builds NEVER actuate physical motor hardware.
+ */
 vp_status_t vp_hal_pwm_init(void);
+void vp_hal_pwm_set_auth_callback(vp_hal_motor_auth_fn_t fn, const void *ctx);
+bool vp_hal_pwm_is_authorized(void);
 vp_status_t vp_hal_pwm_write_us(const uint16_t pwm_us[VP_MOTOR_COUNT]);
 void vp_hal_pwm_disarm_all(void);
 

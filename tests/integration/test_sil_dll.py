@@ -19,6 +19,7 @@ class VpSilStatus(ctypes.Structure):
         ("heartbeat_ticks", ctypes.c_uint32),
         ("pwm_us", ctypes.c_uint16 * 4),
         ("motor_norm", ctypes.c_float * 4),
+        ("pwm_rejected_count", ctypes.c_uint32),
     ]
 
 
@@ -53,6 +54,10 @@ def load_sil():
     lib.vp_sil_command_mode.argtypes = [ctypes.c_uint8]
     lib.vp_sil_command_mode.restype = ctypes.c_int32
     lib.vp_sil_clear_emergency_stop.restype = ctypes.c_int32
+    lib.vp_sil_test_write_raw_pwm.argtypes = [
+        ctypes.c_uint16, ctypes.c_uint16, ctypes.c_uint16, ctypes.c_uint16,
+    ]
+    lib.vp_sil_test_write_raw_pwm.restype = ctypes.c_int32
     lib.vp_sil_get_status.argtypes = [ctypes.POINTER(VpSilStatus)]
     return lib
 

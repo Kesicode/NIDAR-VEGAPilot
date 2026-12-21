@@ -10,8 +10,11 @@ typedef struct {
     vp_gnss_sample_t gnss;
     uint16_t motors_us[VP_MOTOR_COUNT];
     uint32_t pwm_write_count;
+    uint32_t pwm_rejected_count;
     uint32_t watchdog_kicks;
     bool watchdog_tripped;
+    vp_hal_motor_auth_fn_t motor_auth_fn;
+    const void *motor_auth_ctx;
     uint8_t telem_tx_ring[VP_TELEM_RING_BYTES];
     size_t telem_tx_head;
     size_t telem_tx_tail;
@@ -57,9 +60,26 @@ vp_status_t vp_hal_pwm_init(void) {
     return VP_OK;
 }
 
+void vp_hal_pwm_set_auth_callback(vp_hal_motor_auth_fn_t fn, const void *ctx) {
+    g_sim.motor_auth_fn = fn;
+    g_sim.motor_auth_ctx = ctx;
+}
+
+bool vp_hal_pwm_is_authorized(void) {
+    if (g_sim.motor_auth_fn == NULL) {
+        return false;
+    }
+    return g_sim.motor_auth_fn(g_sim.motor_auth_ctx);
+}
+
 vp_status_t vp_hal_pwm_write_us(const uint16_t pwm_us[VP_MOTOR_COUNT]) {
     if (pwm_us == NULL) {
         return VP_ERR_INVALID_ARG;
+    }
+    if (!vp_hal_pwm_is_authorized()) {
+        vp_hal_pwm_disarm_all();
+        g_sim.pwm_rejected_count++;
+        return VP_ERR_SAFETY_LOCK;
     }
     for (uint32_t i = 0U; i < VP_MOTOR_COUNT; ++i) {
         uint16_t val = pwm_us[i];
@@ -189,6 +209,10 @@ void vp_hal_sim_get_motors_us(uint16_t out_pwm_us[VP_MOTOR_COUNT]) {
 
 uint32_t vp_hal_sim_get_pwm_write_count(void) {
     return g_sim.pwm_write_count;
+}
+
+uint32_t vp_hal_sim_get_pwm_rejected_count(void) {
+    return g_sim.pwm_rejected_count;
 }
 
 uint32_t vp_hal_sim_get_watchdog_kicks(void) {

@@ -115,6 +115,11 @@ VP_SIL_API int32_t vp_sil_clear_emergency_stop(void) {
     return (int32_t)vp_safety_clear_emergency_stop(&g_sil_core.safety);
 }
 
+VP_SIL_API int32_t vp_sil_test_write_raw_pwm(uint16_t m0, uint16_t m1, uint16_t m2, uint16_t m3) {
+    const uint16_t raw[VP_MOTOR_COUNT] = { m0, m1, m2, m3 };
+    return (int32_t)vp_hal_pwm_write_us(raw);
+}
+
 VP_SIL_API void vp_sil_get_status(vp_sil_status_t *out) {
     if (out == NULL) {
         return;
@@ -135,4 +140,5 @@ VP_SIL_API void vp_sil_get_status(vp_sil_status_t *out) {
     for (uint32_t i = 0U; i < VP_MOTOR_COUNT; ++i) {
         out->motor_norm[i] = g_sil_core.motors.norm[i];
     }
+    out->pwm_rejected_count = vp_hal_sim_get_pwm_rejected_count();
 }
