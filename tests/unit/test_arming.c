@@ -43,9 +43,9 @@ static void make_healthy_inputs(
     gnss->valid = true;
 
     att->timestamp_us = now_us;
-    att->roll_deg = 0.0f;
-    att->pitch_deg = 0.0f;
-    att->yaw_deg = 0.0f;
+    att->roll_rad = 0.0f;
+    att->pitch_rad = 0.0f;
+    att->yaw_rad = 0.0f;
     att->valid = true;
 }
 
@@ -85,7 +85,7 @@ int main(void) {
     VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_BATT_FAULT) != 0U);
 
     make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
-    att.roll_deg = NAN;
+    att.roll_rad = NAN;
     vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
     VP_ASSERT_EQ_INT(VP_ARM_PREARM_FAIL, ctx.arm_state);
     VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_FAULT) != 0U);
@@ -188,6 +188,118 @@ int main(void) {
     VP_ASSERT_EQ_INT(VP_ARM_EMERGENCY_STOP, ctx.arm_state);
     VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_FAULT) != 0U);
     VP_ASSERT_TRUE(!vp_safety_motors_allowed(&ctx));
+
+    /* 13. Radian tilt-limit boundary tests (65 deg equiv = VP_MAX_SAFE_TILT_RAD) */
+    const float deg_to_rad = 3.14159265358979323846f / 180.0f;
+    const float tilt_within_rad = 64.9f * deg_to_rad;
+    const float tilt_over_rad = 65.1f * deg_to_rad;
+    const float safe_samples[] = {
+        tilt_within_rad, -tilt_within_rad,
+        1.0f, -1.0f,
+        VP_MAX_SAFE_TILT_RAD, -VP_MAX_SAFE_TILT_RAD
+    };
+    for (size_t i = 0U; i < (sizeof(safe_samples) / sizeof(safe_samples[0])); ++i) {
+        vp_safety_init(&ctx);
+        vp_safety_set_landed(&ctx, true);
+        t_us = 100000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_OK, vp_safety_request_arm(&ctx));
+        vp_safety_set_landed(&ctx, false);
+
+        /* Test roll within limit on both fast_check and update */
+        t_us += 4000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        att.roll_rad = safe_samples[i];
+        vp_safety_fast_check(&ctx, t_us, &imu, &rc, &att, false);
+        VP_ASSERT_EQ_INT(VP_ARM_ARMED, ctx.arm_state);
+        VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_LIMIT) == 0U);
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_ARM_ARMED, ctx.arm_state);
+        VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_LIMIT) == 0U);
+
+        /* Test pitch within limit on both fast_check and update */
+        t_us += 4000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        att.pitch_rad = safe_samples[i];
+        vp_safety_fast_check(&ctx, t_us, &imu, &rc, &att, false);
+        VP_ASSERT_EQ_INT(VP_ARM_ARMED, ctx.arm_state);
+        VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_LIMIT) == 0U);
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_ARM_ARMED, ctx.arm_state);
+        VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_LIMIT) == 0U);
+    }
+
+    const float exceed_samples[] = { tilt_over_rad, -tilt_over_rad, 1.2f, -1.2f };
+    for (size_t i = 0U; i < (sizeof(exceed_samples) / sizeof(exceed_samples[0])); ++i) {
+        /* Roll exceed via vp_safety_fast_check */
+        vp_safety_init(&ctx);
+        vp_safety_set_landed(&ctx, true);
+        t_us = 100000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_OK, vp_safety_request_arm(&ctx));
+        vp_safety_set_landed(&ctx, false);
+        t_us += 4000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        att.roll_rad = exceed_samples[i];
+        vp_safety_fast_check(&ctx, t_us, &imu, &rc, &att, false);
+        VP_ASSERT_EQ_INT(VP_ARM_EMERGENCY_STOP, ctx.arm_state);
+        VP_ASSERT_EQ_INT(VP_MODE_EMERGENCY_STOP, ctx.flight_mode);
+        VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_LIMIT) != 0U);
+        VP_ASSERT_TRUE(!vp_safety_motors_allowed(&ctx));
+
+        /* Pitch exceed via vp_safety_fast_check */
+        vp_safety_init(&ctx);
+        vp_safety_set_landed(&ctx, true);
+        t_us = 100000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_OK, vp_safety_request_arm(&ctx));
+        vp_safety_set_landed(&ctx, false);
+        t_us += 4000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        att.pitch_rad = exceed_samples[i];
+        vp_safety_fast_check(&ctx, t_us, &imu, &rc, &att, false);
+        VP_ASSERT_EQ_INT(VP_ARM_EMERGENCY_STOP, ctx.arm_state);
+        VP_ASSERT_EQ_INT(VP_MODE_EMERGENCY_STOP, ctx.flight_mode);
+        VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_LIMIT) != 0U);
+        VP_ASSERT_TRUE(!vp_safety_motors_allowed(&ctx));
+
+        /* Roll exceed via vp_safety_update */
+        vp_safety_init(&ctx);
+        vp_safety_set_landed(&ctx, true);
+        t_us = 100000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_OK, vp_safety_request_arm(&ctx));
+        vp_safety_set_landed(&ctx, false);
+        t_us += 4000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        att.roll_rad = exceed_samples[i];
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_ARM_EMERGENCY_STOP, ctx.arm_state);
+        VP_ASSERT_EQ_INT(VP_MODE_EMERGENCY_STOP, ctx.flight_mode);
+        VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_LIMIT) != 0U);
+        VP_ASSERT_TRUE(!vp_safety_motors_allowed(&ctx));
+
+        /* Pitch exceed via vp_safety_update */
+        vp_safety_init(&ctx);
+        vp_safety_set_landed(&ctx, true);
+        t_us = 100000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_OK, vp_safety_request_arm(&ctx));
+        vp_safety_set_landed(&ctx, false);
+        t_us += 4000U;
+        make_healthy_inputs(t_us, &imu, &batt, &rc, &gnss, &att);
+        att.pitch_rad = exceed_samples[i];
+        vp_safety_update(&ctx, t_us, &imu, &batt, &rc, &gnss, &att, false);
+        VP_ASSERT_EQ_INT(VP_ARM_EMERGENCY_STOP, ctx.arm_state);
+        VP_ASSERT_EQ_INT(VP_MODE_EMERGENCY_STOP, ctx.flight_mode);
+        VP_ASSERT_TRUE((ctx.failsafe_flags & VP_FS_ATTITUDE_LIMIT) != 0U);
+        VP_ASSERT_TRUE(!vp_safety_motors_allowed(&ctx));
+    }
 
     VP_TEST_SUMMARY("test_arming");
 }

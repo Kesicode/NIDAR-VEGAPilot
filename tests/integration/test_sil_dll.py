@@ -42,6 +42,7 @@ def load_sil():
         ctypes.c_uint32, ctypes.c_double, ctypes.c_double, ctypes.c_float,
         ctypes.c_uint8, ctypes.c_uint8, ctypes.c_float, ctypes.c_bool,
     ]
+    # Attitude angles are passed in radians (roll_rad, pitch_rad, yaw_rad)
     lib.vp_sil_set_attitude.argtypes = [
         ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_bool,
     ]

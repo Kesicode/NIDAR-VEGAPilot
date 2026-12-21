@@ -105,9 +105,9 @@ typedef struct {
 
 typedef struct {
     uint32_t timestamp_us;
-    float roll_deg;
-    float pitch_deg;
-    float yaw_deg;
+    float roll_rad;
+    float pitch_rad;
+    float yaw_rad;
     bool valid;
 } vp_attitude_t;
 

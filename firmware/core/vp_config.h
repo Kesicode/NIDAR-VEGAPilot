@@ -43,7 +43,7 @@
 #define VP_BATT_CRIT_V            13.4f   /* ~3.35 V/cell */
 #define VP_GNSS_MIN_SATS          6U
 #define VP_GNSS_MAX_HDOP          3.0f
-#define VP_MAX_SAFE_TILT_DEG      65.0f
+#define VP_MAX_SAFE_TILT_RAD      1.13446401f /* 65.0 deg * (pi / 180.0) */
 
 /* Telemetry ring buffer sizing (static SRAM budget friendly) */
 #define VP_TELEM_RING_BYTES       1024U

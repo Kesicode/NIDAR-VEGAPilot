@@ -168,17 +168,83 @@ def test_low_battery_and_attitude_limit_enforce_disarmed_output_in_m1():
     assert st.motors_allowed == 0
     assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
 
-    # Attitude limit > 65 deg triggers EMERGENCY_STOP (arm_state=5)
+    # Attitude limit > 65 deg (~1.1345 rad) triggers EMERGENCY_STOP (arm_state=5)
     for _ in range(6):
         t += 4000
         feed_nominal_sensors(lib, t, throttle=0.5)
-        lib.vp_sil_set_attitude(t, 70.0, 0.0, 0.0, True)
+        lib.vp_sil_set_attitude(t, math.radians(70.0), 0.0, 0.0, True)
         lib.vp_sil_step(4000)
 
     lib.vp_sil_get_status(ctypes.byref(st))
     assert st.arm_state == 5
     assert st.motors_allowed == 0
     assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+
+def test_attitude_tilt_limit_radian_boundaries():
+    # Positive & negative roll/pitch within 64.9 deg and 1.0 rad stay ARMED
+    for angle_rad in (
+        math.radians(64.9),
+        math.radians(-64.9),
+        1.0,
+        -1.0,
+    ):
+        for axis in ("roll", "pitch"):
+            lib = load_sil()
+            assert lib.vp_sil_init() == 0
+            st = VpSilStatus()
+            t = 0
+            for _ in range(10):
+                t += 4000
+                feed_nominal_sensors(lib, t, throttle=0.0)
+                lib.vp_sil_step(4000)
+            assert lib.vp_sil_command_arm() == 0
+            lib.vp_sil_set_landed(False)
+
+            for _ in range(4):
+                t += 4000
+                feed_nominal_sensors(lib, t, throttle=0.5)
+                r = angle_rad if axis == "roll" else 0.0
+                p = angle_rad if axis == "pitch" else 0.0
+                lib.vp_sil_set_attitude(t, r, p, 0.0, True)
+                lib.vp_sil_step(4000)
+
+            lib.vp_sil_get_status(ctypes.byref(st))
+            assert st.arm_state == 3  # VP_ARM_ARMED
+            assert (st.failsafe_flags & (1 << 6)) == 0  # VP_FS_ATTITUDE_LIMIT clear
+            assert st.motors_allowed == 1
+
+    # Positive & negative roll/pitch at 65.1 deg and 1.2 rad trigger EMERGENCY_STOP
+    for angle_rad in (
+        math.radians(65.1),
+        math.radians(-65.1),
+        1.2,
+        -1.2,
+    ):
+        for axis in ("roll", "pitch"):
+            lib = load_sil()
+            assert lib.vp_sil_init() == 0
+            st = VpSilStatus()
+            t = 0
+            for _ in range(10):
+                t += 4000
+                feed_nominal_sensors(lib, t, throttle=0.0)
+                lib.vp_sil_step(4000)
+            assert lib.vp_sil_command_arm() == 0
+            lib.vp_sil_set_landed(False)
+
+            t += 4000
+            feed_nominal_sensors(lib, t, throttle=0.5)
+            r = angle_rad if axis == "roll" else 0.0
+            p = angle_rad if axis == "pitch" else 0.0
+            lib.vp_sil_set_attitude(t, r, p, 0.0, True)
+            lib.vp_sil_step(4000)
+
+            lib.vp_sil_get_status(ctypes.byref(st))
+            assert st.arm_state == 5  # VP_ARM_EMERGENCY_STOP
+            assert (st.failsafe_flags & (1 << 6)) != 0  # VP_FS_ATTITUDE_LIMIT
+            assert st.motors_allowed == 0
+            assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
 
 
 def test_watchdog_and_operator_emergency_abort():

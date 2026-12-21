@@ -68,12 +68,12 @@ VP_SIL_API void vp_sil_set_gnss(uint32_t timestamp_us, double lat_deg, double lo
     vp_hal_sim_set_gnss(&g);
 }
 
-VP_SIL_API void vp_sil_set_attitude(uint32_t timestamp_us, float roll_deg, float pitch_deg,
-                                    float yaw_deg, bool valid) {
+VP_SIL_API void vp_sil_set_attitude(uint32_t timestamp_us, float roll_rad, float pitch_rad,
+                                    float yaw_rad, bool valid) {
     g_sil_core.attitude.timestamp_us = timestamp_us;
-    g_sil_core.attitude.roll_deg = roll_deg;
-    g_sil_core.attitude.pitch_deg = pitch_deg;
-    g_sil_core.attitude.yaw_deg = yaw_deg;
+    g_sil_core.attitude.roll_rad = roll_rad;
+    g_sil_core.attitude.pitch_rad = pitch_rad;
+    g_sil_core.attitude.yaw_rad = yaw_rad;
     g_sil_core.attitude.valid = valid;
 }
 

@@ -48,9 +48,9 @@
 ## 2. Standard Units & B4.0 Radian Migration Schedule
 
 - **Frozen Decision:** All internal firmware state, estimator outputs, safety tilt checks, and controller interfaces MUST use **radians (`rad`)** and **radians/second (`rad/s`)** (`roll_rad`, `pitch_rad`, `yaw_rad`, `rate_rad_s`). No mixed internal degree/radian interfaces are permitted.
-- **Scheduled B4.0 Migration (Mandatory Before Mahony AHRS Implementation):**
-  - `vp_attitude_t` in [vp_types.h](../firmware/core/vp_types.h) currently exposes `roll_deg`/`pitch_deg`/`yaw_deg` and [vp_arming.c](../firmware/failsafe/vp_arming.c) compares against `VP_MAX_SAFE_TILT_DEG`.
-  - **B4.0 Migration Scope:** Before any Mahony AHRS code is written in B4.1, migrate `vp_attitude_t` to `roll_rad`, `pitch_rad`, `yaw_rad`, replace `VP_MAX_SAFE_TILT_DEG` with `VP_MAX_SAFE_TILT_RAD`, and update all internal consumers and existing tests in lockstep ([vp_arming.c](../firmware/failsafe/vp_arming.c), [vp_sil_api.c](../firmware/core/vp_sil_api.c), [test_arming.c](../tests/unit/test_arming.c), [test_sil_dll.py](../tests/integration/test_sil_dll.py), [test_safety_invariants.py](../tests/safety/test_safety_invariants.py)).
+- **B4.0 Migration Status (Completed Prior to Mahony AHRS Implementation):**
+  - The original M1 baseline in [vp_types.h](../firmware/core/vp_types.h) used `roll_deg`/`pitch_deg`/`yaw_deg` and [vp_arming.c](../firmware/failsafe/vp_arming.c) compared against `VP_MAX_SAFE_TILT_DEG`.
+  - **Completed B4.0 Migration:** `vp_attitude_t` has been migrated to `roll_rad`, `pitch_rad`, `yaw_rad`, `VP_MAX_SAFE_TILT_DEG` has been replaced with `VP_MAX_SAFE_TILT_RAD`, and all internal consumers and SIL injection callers/tests now use radians ([vp_arming.c](../firmware/failsafe/vp_arming.c), [vp_sil_api.c](../firmware/core/vp_sil_api.c), [test_arming.c](../tests/unit/test_arming.c), [test_sil_dll.py](../tests/integration/test_sil_dll.py), [test_safety_invariants.py](../tests/safety/test_safety_invariants.py)).
 
 | Quantity | Internal Firmware Unit | Suffix Convention | Boundary Exceptions |
 | :--- | :--- | :--- | :--- |

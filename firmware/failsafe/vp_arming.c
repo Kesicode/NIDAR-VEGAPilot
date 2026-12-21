@@ -90,7 +90,7 @@ static bool attitude_sample_healthy(uint32_t now_us, const vp_attitude_t *att) {
     if (!vp_safety_timestamp_fresh(now_us, att->timestamp_us, VP_ATTITUDE_TIMEOUT_MS)) {
         return false;
     }
-    if (!isfinite(att->roll_deg) || !isfinite(att->pitch_deg) || !isfinite(att->yaw_deg)) {
+    if (!isfinite(att->roll_rad) || !isfinite(att->pitch_rad) || !isfinite(att->yaw_rad)) {
         return false;
     }
     return true;
@@ -131,8 +131,8 @@ void vp_safety_fast_check(
     }
     if (!attitude_sample_healthy(now_us, att)) {
         fast_fs |= VP_FS_ATTITUDE_FAULT;
-    } else if (fabsf(att->roll_deg) > VP_MAX_SAFE_TILT_DEG ||
-               fabsf(att->pitch_deg) > VP_MAX_SAFE_TILT_DEG) {
+    } else if (fabsf(att->roll_rad) > VP_MAX_SAFE_TILT_RAD ||
+               fabsf(att->pitch_rad) > VP_MAX_SAFE_TILT_RAD) {
         fast_fs |= VP_FS_ATTITUDE_LIMIT;
     }
     if (!rc_sample_healthy(now_us, rc)) {
@@ -228,8 +228,8 @@ void vp_safety_update(
     bool att_ok = attitude_sample_healthy(now_us, att);
     if (att_ok) {
         prearm |= VP_PREARM_ATT_OK;
-        if (fabsf(att->roll_deg) > VP_MAX_SAFE_TILT_DEG ||
-            fabsf(att->pitch_deg) > VP_MAX_SAFE_TILT_DEG) {
+        if (fabsf(att->roll_rad) > VP_MAX_SAFE_TILT_RAD ||
+            fabsf(att->pitch_rad) > VP_MAX_SAFE_TILT_RAD) {
             fs |= VP_FS_ATTITUDE_LIMIT;
         }
     } else {
