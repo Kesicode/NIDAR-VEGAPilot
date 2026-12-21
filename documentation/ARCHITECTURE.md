@@ -10,9 +10,11 @@
 
 1. **Single-Source Flight Core:** All flight-critical algorithms (`sensors`, `estimator`, `control`, `navigation`, `mixer`, `flight_modes`, `failsafe`, `telemetry`) are written in **portable C99** with **zero dynamic heap allocation** (`malloc`/`free` forbidden in flight path) and compiled identically for both **Desktop SIL** and **ARIES v3 RISC-V**.
 2. **Strict HAL Isolation:** Hardware specifics live strictly under `firmware/hal/` and `firmware/startup/`. Upper layers interact solely through opaque C HAL interfaces (`hal_time`, `hal_uart`, `hal_spi`, `hal_i2c`, `hal_pwm`, `hal_adc`, `hal_gpio`, `hal_watchdog`).
-3. **Deterministic Bare-Metal Scheduling:** On ARIES v3, firmware runs bare-metal using a hardware timer tick (`1000 Hz`) and interrupt-driven UART ring buffers—avoiding RTOS stack/RAM overhead within the **256 KB SRAM** execution envelope.
+3. **Deterministic Bare-Metal Scheduling:**
+   - **Implemented & Tested (M1):** Cooperative polled deterministic scheduler (`vp_scheduler_step(sched, now_us)`) driven by caller-supplied microsecond time, scheduling `fast_ctl` at **250 Hz** (`4000 us`), `safety_sup` at **50 Hz** (`20000 us`), and `heartbeat` at **10 Hz** (`100000 us`).
+   - **Deferred Target (M2 / Phase 7):** Target **1000 Hz** hardware timer interrupt tick on ARIES v3 and optional promotion of the fast IMU/PID/PWM loop up to **400 Hz** (`2500 us`) pending soft-float `RV32IM` WCET timing validation.
 4. **Transport-Independent Communication:** `firmware/telemetry` encodes/decodes **MAVLink v2** frames into a byte-stream ring buffer (`comm_link_t`), independent of whether transport is `TARANG TELE 86520` / `FxMesh V1.2` UART on hardware or UDP/pipe in simulation.
-5. **Safety by Construction:** Motor outputs remain strictly locked at safe idle (`1000 us` / `0.0`) unless `arm_state == ARMED` AND `sim_safety_lock == UNLOCKED_FOR_BENCH_OR_FLIGHT`. Desktop builds compile with `VEGAPILOT_DESKTOP_SIL` enforcing virtual-only actuation.
+5. **Safety by Construction:** Motor outputs remain strictly locked at safe idle (`1000 us` / `0.0`) unless the HAL authorization callback reports an authorized flight state (`VP_ARM_ARMED` in M1; closed-loop failsafe descent/RTL controllers are deferred to M2). Desktop builds compile with `VEGAPILOT_DESKTOP_SIL=1`, enforcing virtual-only actuation.
 
 ---
 
@@ -57,19 +59,19 @@ flowchart LR
 
 | Directory | Responsibility | Update Rate |
 | :--- | :--- | :--- |
-| `core/` | Master state struct `vp_state_t`, tick scheduler, parameter store, boot init | `1000 Hz` tick |
+| `core/` | Master state struct `vp_core_state_t`, polled scheduler (`250/50/10 Hz` in M1; `1000 Hz` HW timer tick deferred to Phase 7), boot init | `250 Hz` fast / `50 Hz` sup / `10 Hz` hb (M1) |
 | `startup/` | `entry.S`, `link.lds` / `link1.lds` adapters (ARIES v3), desktop DLL entrypoints | Boot |
-| `hal/` | Unified C99 interfaces + `hal_sim` backend (Phase 2) + `hal_aries_v3` backend (Phase 7) | On-demand / ISR |
-| `drivers/` | Device drivers: IMU (SPI/I2C), Baro, Mag, GNSS (UBX/NMEA), RC (SBUS/CRSF/PPM), PWM ESCs | `50–400 Hz` |
-| `sensors/` | Bias/scale calibration, 2nd-order Butterworth LPF, health & stuck-sensor detection | `250–400 Hz` |
-| `estimator/` | Quaternion Mahony AHRS + Baro/Accel Z-estimator + GNSS/Accel N-E velocity/position fusion | `250 Hz` att / `50 Hz` pos |
-| `control/` | Cascaded P-PID: Angle -> Rate (`roll`, `pitch`, `yaw`), Alt -> Climb-rate, Pos -> Vel -> Tilt | `250 Hz` inner / `50 Hz` outer |
-| `mixer/` | Quad-X motor allocation, desaturation (airmode/clamping), hard `[0.0, 1.0]` limits | `250–400 Hz` |
-| `flight_modes/` | `DISARMED`, `STABILIZE`, `ALT_HOLD`, `POS_HOLD`, `AUTO_MISSION`, `RTL`, `LAND`, `EMERGENCY_STOP` | `50–100 Hz` |
-| `navigation/` | 5+ waypoint mission table, acceptance radius, 5 s dwell timer, home point & RTL path | `20 Hz` |
-| `failsafe/` | Pre-arm checks, battery monitor, RC/GCS link watchdog, GNSS health, attitude divergence | `50 Hz` |
-| `telemetry/` | Minimal MAVLink v2 framing (`HEARTBEAT`, `SYS_STATUS`, `ATTITUDE`, `GLOBAL_POSITION_INT`, `MISSION_*`, `COMMAND_ACK`) | `10–20 Hz` |
-| `logger/` | Fixed-size RAM ring buffer + UART/flash/SIL binary telemetry dump | `25–50 Hz` |
+| `hal/` | Unified C99 interfaces + fail-closed PWM authorization + `hal_sim` (M1) + `hal_aries_v3` (Phase 7) | On-demand / ISR |
+| `drivers/` | Device drivers: IMU (SPI/I2C), Baro, Mag, GNSS (UBX/NMEA), RC (SBUS/CRSF/PPM), PWM ESCs | `50–250 Hz` (target up to `400 Hz` deferred) |
+| `sensors/` | Bias/scale calibration, 2nd-order Butterworth LPF, health & stuck-sensor detection | `250 Hz` (M2) |
+| `estimator/` | Quaternion Mahony AHRS + Baro/Accel Z-estimator + GNSS/Accel N-E velocity/position fusion | `250 Hz` att / `50 Hz` pos (M2) |
+| `control/` | Cascaded P-PID: Angle -> Rate (`roll`, `pitch`, `yaw`), Alt -> Climb-rate, Pos -> Vel -> Tilt | `250 Hz` inner / `50 Hz` outer (M2) |
+| `mixer/` | Quad-X motor allocation, desaturation, hard `[0.0, 1.0]` limits (`1000–2000 us`) | `250 Hz` (M1; `400 Hz` deferred) |
+| `flight_modes/` | `DISARMED`, `STABILIZE`, `ALT_HOLD`, `POS_HOLD`, `AUTO_MISSION`, `RTL`, `LAND`, `EMERGENCY_STOP` | `50 Hz` (M1/M2) |
+| `navigation/` | 5+ waypoint mission table, acceptance radius, 5 s dwell timer, home point & RTL path | `20 Hz` (M2) |
+| `failsafe/` | Pre-arm checks, battery monitor, RC/GCS link watchdog, GNSS health, attitude limit/fault | `50 Hz` (M1) |
+| `telemetry/` | Minimal MAVLink v2 framing (`HEARTBEAT`, `SYS_STATUS`, `ATTITUDE`, `GLOBAL_POSITION_INT`, `MISSION_*`, `COMMAND_ACK`) | `10–20 Hz` (M5) |
+| `logger/` | Fixed-size RAM ring buffer + UART/flash/SIL binary telemetry dump | `25–50 Hz` (M2/M5) |
 
 ---
 
@@ -104,7 +106,7 @@ Because `thejas32/link.lds` maps all code and data into **256 KB SRAM** (`250 KB
 
 - **Physics (`simulation/models/`):** 6-DOF rigid-body quadrotor equations (mass, inertia tensor $I_{xx}, I_{yy}, I_{zz}$, motor thrust/drag quadratic model, first-order ESC/motor lag, wind gusts, ground contact plane).
 - **Sensors & Faults (`simulation/models/`):** Configurable IMU bias/drift/noise, barometer noise/drift, magnetometer disturbance, GNSS CEP noise + delay + 1-Hz/5-Hz update rate, 4S battery discharge curve, and deterministic fault injectors (link drop, battery sag, GNSS loss, IMU freeze/spike).
-- **C-SIL Adapter (`simulation/adapters/`):** Loads `vegapilot_sil.dll` via Python `ctypes`; steps `vp_sil_step(dt_us, sensor_frame, rc_frame, &motor_out)` synchronously at `400 Hz`, feeding telemetry frames over local UDP/WebSocket to `VEGAPILOT GCS`.
+- **C-SIL Adapter (`simulation/adapters/`):** Loads `vegapilot_sil.dll` via Python `ctypes`; steps `vp_sil_step(dt_us)` synchronously (`250 Hz` / `4000 us` nominal firmware cadence, or `400 Hz` physics sub-stepping in Phase 4), feeding telemetry frames over local UDP/WebSocket to `VEGAPILOT GCS`.
 
 ---
 
