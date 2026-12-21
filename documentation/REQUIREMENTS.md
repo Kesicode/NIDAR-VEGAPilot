@@ -1,6 +1,6 @@
 # VEGAPILOT Requirements & Traceability Matrix
 
-**Source Authority:** [NIDAR-26-27-Rulebook-Ver_2_2.pdf](file:///c:/Users/HP/Desktop/drone/research/nidar_official/NIDAR-26-27-Rulebook-Ver_2_2.pdf) (downloaded from `https://www.nidar.org.in/fallback/NIDAR-26-27-Rulebook-Ver_2_2.pdf`).
+**Source Authority:** [NIDAR-26-27-Rulebook-Ver_2_2.pdf](../research/nidar_official/NIDAR-26-27-Rulebook-Ver_2_2.pdf) (downloaded from `https://www.nidar.org.in/fallback/NIDAR-26-27-Rulebook-Ver_2_2.pdf`).
 
 ---
 

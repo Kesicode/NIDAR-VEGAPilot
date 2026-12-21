@@ -67,12 +67,12 @@ VEGAPILOT/
 
 | Document | Purpose |
 | :--- | :--- |
-| [RESEARCH_REPORT.md](file:///c:/Users/HP/Desktop/drone/documentation/RESEARCH_REPORT.md) | Phase 0 investigation: NIDAR PS3, ARIES v3, VEGA SDK, host resources, feasibility & risks |
-| [ARCHITECTURE.md](file:///c:/Users/HP/Desktop/drone/documentation/ARCHITECTURE.md) | System architecture, firmware/HAL boundaries, memory & telemetry budgets, GCS & sim design |
-| [REQUIREMENTS.md](file:///c:/Users/HP/Desktop/drone/documentation/REQUIREMENTS.md) | Formal requirements & NIDAR PS3 traceability matrix |
-| [DEVELOPMENT_ROADMAP.md](file:///c:/Users/HP/Desktop/drone/documentation/DEVELOPMENT_ROADMAP.md) | Phases 0–7 roadmap and live project checklist |
-| [THIRD_PARTY_COMPONENTS.md](file:///c:/Users/HP/Desktop/drone/documentation/THIRD_PARTY_COMPONENTS.md) | Open-source repository audit, license review, and reuse decisions |
-| [SAFETY_CASE.md](file:///c:/Users/HP/Desktop/drone/documentation/SAFETY_CASE.md) | Arming safety, output limits, failsafes, and validation gates |
-| [BUILD_GUIDE.md](file:///c:/Users/HP/Desktop/drone/documentation/BUILD_GUIDE.md) | Desktop build, GCS startup, and ARIES v3 RISC-V cross-compilation workflow |
-| [TESTING_GUIDE.md](file:///c:/Users/HP/Desktop/drone/documentation/TESTING_GUIDE.md) | Unit, SIL, 12-scenario simulation, and safety verification procedures |
-| [CHANGELOG.md](file:///c:/Users/HP/Desktop/drone/documentation/CHANGELOG.md) | Versioned milestone history |
+| [RESEARCH_REPORT.md](documentation/RESEARCH_REPORT.md) | Phase 0 investigation: NIDAR PS3, ARIES v3, VEGA SDK, host resources, feasibility & risks |
+| [ARCHITECTURE.md](documentation/ARCHITECTURE.md) | System architecture, firmware/HAL boundaries, memory & telemetry budgets, GCS & sim design |
+| [REQUIREMENTS.md](documentation/REQUIREMENTS.md) | Formal requirements & NIDAR PS3 traceability matrix |
+| [DEVELOPMENT_ROADMAP.md](documentation/DEVELOPMENT_ROADMAP.md) | Phases 0–7 roadmap and live project checklist |
+| [THIRD_PARTY_COMPONENTS.md](documentation/THIRD_PARTY_COMPONENTS.md) | Open-source repository audit, license review, and reuse decisions |
+| [SAFETY_CASE.md](documentation/SAFETY_CASE.md) | Arming safety, output limits, failsafes, and validation gates |
+| [BUILD_GUIDE.md](documentation/BUILD_GUIDE.md) | Desktop build, GCS startup, and ARIES v3 RISC-V cross-compilation workflow |
+| [TESTING_GUIDE.md](documentation/TESTING_GUIDE.md) | Unit, SIL, 12-scenario simulation, and safety verification procedures |
+| [CHANGELOG.md](documentation/CHANGELOG.md) | Versioned milestone history |
