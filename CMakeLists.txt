@@ -18,16 +18,22 @@ endif()
 add_library(vegapilot_core STATIC
     firmware/core/vp_core.c
     firmware/core/vp_scheduler.c
+    firmware/estimator/vp_quat.c
     firmware/mixer/vp_mixer.c
     firmware/failsafe/vp_arming.c
 )
 
 target_include_directories(vegapilot_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/core
+    ${CMAKE_CURRENT_SOURCE_DIR}/firmware/estimator
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/hal
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/mixer
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/failsafe
 )
+
+if(NOT MSVC)
+    target_link_libraries(vegapilot_core PUBLIC m)
+endif()
 
 if(VEGAPILOT_TARGET STREQUAL "SIM")
     target_compile_definitions(vegapilot_core PUBLIC VEGAPILOT_DESKTOP_SIL=1)
@@ -53,6 +59,7 @@ if(VEGAPILOT_TARGET STREQUAL "SIM")
     enable_testing()
     set(VP_UNIT_TESTS
         test_scheduler
+        test_quat
         test_mixer
         test_arming
         test_hal_sim
