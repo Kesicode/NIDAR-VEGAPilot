@@ -1,0 +1,43 @@
+#ifndef VP_CONFIG_H
+#define VP_CONFIG_H
+
+/* Firmware identity */
+#define VP_FIRMWARE_VERSION_MAJOR 0U
+#define VP_FIRMWARE_VERSION_MINOR 2U
+#define VP_FIRMWARE_VERSION_PATCH 0U
+
+/* Quad-X motor configuration */
+#define VP_MOTOR_COUNT            4U
+#define VP_PWM_DISARMED_US        1000U
+#define VP_PWM_MIN_US             1000U
+#define VP_PWM_IDLE_ARMED_US      1050U
+#define VP_PWM_MAX_US             2000U
+#define VP_ARMED_IDLE_NORM        0.05f
+
+/* Scheduler configuration (bare-metal deterministic tick) */
+#define VP_SCHEDULER_MAX_TASKS    16U
+#define VP_FAST_LOOP_HZ           250U
+#define VP_FAST_LOOP_PERIOD_US    (1000000U / VP_FAST_LOOP_HZ)
+#define VP_SUPERVISOR_LOOP_HZ     50U
+#define VP_SUPERVISOR_PERIOD_US   (1000000U / VP_SUPERVISOR_LOOP_HZ)
+#define VP_HEARTBEAT_LOOP_HZ      10U
+#define VP_HEARTBEAT_PERIOD_US    (1000000U / VP_HEARTBEAT_LOOP_HZ)
+
+/* Safety & failsafe thresholds */
+#define VP_WATCHDOG_TIMEOUT_MS    50U
+#define VP_RC_TIMEOUT_MS          1000U
+#define VP_GCS_TIMEOUT_MS         3000U
+#define VP_GNSS_TIMEOUT_MS        2000U
+#define VP_IMU_TIMEOUT_MS         20U
+#define VP_THROTTLE_ARM_MAX       0.05f
+#define VP_BATT_ARM_MIN_V         14.0f   /* 4S LiPo safe pre-arm minimum */
+#define VP_BATT_WARN_V            14.2f   /* ~3.55 V/cell */
+#define VP_BATT_CRIT_V            13.4f   /* ~3.35 V/cell */
+#define VP_GNSS_MIN_SATS          6U
+#define VP_GNSS_MAX_HDOP          3.0f
+#define VP_MAX_SAFE_TILT_DEG      65.0f
+
+/* Telemetry ring buffer sizing (static SRAM budget friendly) */
+#define VP_TELEM_RING_BYTES       1024U
+
+#endif /* VP_CONFIG_H */

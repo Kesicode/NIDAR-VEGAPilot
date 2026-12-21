@@ -1,0 +1,131 @@
+#include "vp_core.h"
+#include "vp_hal.h"
+#include "vp_mixer.h"
+#include <string.h>
+
+static void task_fast_control_loop(uint32_t now_us, void *ctx) {
+    vp_core_state_t *core = (vp_core_state_t *)ctx;
+    if (core == NULL) {
+        return;
+    }
+
+    (void)vp_hal_read_imu(&core->imu);
+    (void)vp_hal_read_rc(&core->rc);
+
+    /*
+     * M1 foundation pass-through: direct RC manual mapping with safe bounding.
+     * M2 replaces this with Mahony AHRS + cascaded rate/attitude/alt/pos PIDs.
+     */
+    bool armed = vp_safety_motors_allowed(&core->safety);
+    float thrust = armed ? core->rc.throttle : 0.0f;
+    float roll = armed ? (core->rc.roll * 0.25f) : 0.0f;
+    float pitch = armed ? (core->rc.pitch * 0.25f) : 0.0f;
+    float yaw = armed ? (core->rc.yaw * 0.25f) : 0.0f;
+
+    if (core->safety.arm_state == VP_ARM_FAILSAFE_ACTIVE) {
+        /* Safe neutral descent placeholder until M2 vertical velocity controller */
+        thrust = 0.20f;
+        roll = 0.0f;
+        pitch = 0.0f;
+        yaw = 0.0f;
+    }
+
+    vp_status_t mix_rc = vp_mixer_quad_x(armed, thrust, roll, pitch, yaw, &core->motors);
+    if (mix_rc != VP_OK) {
+        vp_mixer_output_disarmed(&core->motors);
+        vp_hal_pwm_disarm_all();
+    } else if (!armed) {
+        vp_hal_pwm_disarm_all();
+    } else {
+        (void)vp_hal_pwm_write_us(core->motors.pwm_us);
+    }
+
+    if (!vp_hal_watchdog_tripped()) {
+        vp_hal_watchdog_kick();
+    }
+    core->fast_loop_ticks++;
+    (void)now_us;
+}
+
+static void task_safety_supervisor(uint32_t now_us, void *ctx) {
+    vp_core_state_t *core = (vp_core_state_t *)ctx;
+    if (core == NULL) {
+        return;
+    }
+
+    (void)vp_hal_read_battery(&core->battery);
+    (void)vp_hal_read_gnss(&core->gnss);
+
+    vp_safety_update(
+        &core->safety,
+        now_us / 1000U,
+        &core->imu,
+        &core->battery,
+        &core->rc,
+        &core->gnss,
+        &core->attitude,
+        vp_hal_watchdog_tripped()
+    );
+
+    if (!vp_safety_motors_allowed(&core->safety)) {
+        vp_mixer_output_disarmed(&core->motors);
+        vp_hal_pwm_disarm_all();
+    }
+    core->supervisor_ticks++;
+}
+
+static void task_heartbeat(uint32_t now_us, void *ctx) {
+    vp_core_state_t *core = (vp_core_state_t *)ctx;
+    if (core == NULL) {
+        return;
+    }
+    (void)now_us;
+    core->heartbeat_ticks++;
+}
+
+vp_status_t vp_core_init(vp_core_state_t *core) {
+    if (core == NULL) {
+        return VP_ERR_INVALID_ARG;
+    }
+
+    memset(core, 0, sizeof(*core));
+    vp_status_t st = vp_hal_init();
+    if (st != VP_OK) {
+        return st;
+    }
+    st = vp_hal_pwm_init();
+    if (st != VP_OK) {
+        return st;
+    }
+
+    vp_safety_init(&core->safety);
+    vp_mixer_output_disarmed(&core->motors);
+    vp_scheduler_init(&core->scheduler);
+
+    uint32_t now_us = vp_hal_micros();
+    st = vp_scheduler_register(&core->scheduler, "fast_ctl", task_fast_control_loop, core,
+                               VP_FAST_LOOP_PERIOD_US, now_us);
+    if (st != VP_OK) {
+        return st;
+    }
+    st = vp_scheduler_register(&core->scheduler, "safety_sup", task_safety_supervisor, core,
+                               VP_SUPERVISOR_PERIOD_US, now_us);
+    if (st != VP_OK) {
+        return st;
+    }
+    st = vp_scheduler_register(&core->scheduler, "heartbeat", task_heartbeat, core,
+                               VP_HEARTBEAT_PERIOD_US, now_us);
+    if (st != VP_OK) {
+        return st;
+    }
+
+    core->initialized = true;
+    return VP_OK;
+}
+
+void vp_core_step(vp_core_state_t *core, uint32_t now_us) {
+    if (core == NULL || !core->initialized) {
+        return;
+    }
+    (void)vp_scheduler_step(&core->scheduler, now_us);
+}
