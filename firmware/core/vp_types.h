@@ -45,18 +45,21 @@ enum {
     VP_FS_IMU_FAULT      = (1U << 5),
     VP_FS_ATTITUDE_LIMIT = (1U << 6),
     VP_FS_WATCHDOG       = (1U << 7),
-    VP_FS_MISSION_ABORT  = (1U << 8)
+    VP_FS_MISSION_ABORT  = (1U << 8),
+    VP_FS_BATT_FAULT     = (1U << 9),
+    VP_FS_ATTITUDE_FAULT = (1U << 10)
 };
 
 /* Pre-arm check bitmask (1 = passing) */
 enum {
-    VP_PREARM_IMU_OK     = (1U << 0),
-    VP_PREARM_BATT_OK    = (1U << 1),
-    VP_PREARM_RC_OK      = (1U << 2),
-    VP_PREARM_THROTTLE_OK= (1U << 3),
-    VP_PREARM_NO_FS_OK   = (1U << 4),
-    VP_PREARM_WDT_OK     = (1U << 5),
-    VP_PREARM_ALL_OK     = 0x3FU
+    VP_PREARM_IMU_OK      = (1U << 0),
+    VP_PREARM_BATT_OK     = (1U << 1),
+    VP_PREARM_RC_OK       = (1U << 2),
+    VP_PREARM_THROTTLE_OK = (1U << 3),
+    VP_PREARM_NO_FS_OK    = (1U << 4),
+    VP_PREARM_WDT_OK      = (1U << 5),
+    VP_PREARM_ATT_OK      = (1U << 6),
+    VP_PREARM_ALL_OK      = 0x7FU
 };
 
 typedef struct {
@@ -101,9 +104,11 @@ typedef struct {
 } vp_motor_output_t;
 
 typedef struct {
+    uint32_t timestamp_us;
     float roll_deg;
     float pitch_deg;
     float yaw_deg;
+    bool valid;
 } vp_attitude_t;
 
 #endif /* VP_TYPES_H */

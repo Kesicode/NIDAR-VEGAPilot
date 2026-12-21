@@ -38,6 +38,7 @@ VP_SIL_API void vp_sil_set_imu(uint32_t timestamp_us, float ax, float ay, float 
 VP_SIL_API void vp_sil_set_battery(uint32_t timestamp_us, float voltage_v, float current_a, float remaining_pct, bool valid);
 VP_SIL_API void vp_sil_set_rc(uint32_t timestamp_us, float roll, float pitch, float yaw, float throttle, bool link_ok);
 VP_SIL_API void vp_sil_set_gnss(uint32_t timestamp_us, double lat_deg, double lon_deg, float alt_m, uint8_t fix_type, uint8_t sats, float hdop, bool valid);
+VP_SIL_API void vp_sil_set_attitude(uint32_t timestamp_us, float roll_deg, float pitch_deg, float yaw_deg, bool valid);
 VP_SIL_API void vp_sil_set_attitude_hint(float roll_deg, float pitch_deg, float yaw_deg);
 VP_SIL_API void vp_sil_set_landed(bool landed);
 VP_SIL_API void vp_sil_notify_gcs_heartbeat(void);

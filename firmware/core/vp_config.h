@@ -14,7 +14,12 @@
 #define VP_PWM_MAX_US             2000U
 #define VP_ARMED_IDLE_NORM        0.05f
 
-/* Scheduler configuration (bare-metal deterministic tick) */
+/*
+ * Scheduler configuration (M1 cooperative polled scheduler via vp_core_step).
+ * Implemented & tested in M1: 250 Hz fast_ctl, 50 Hz safety_sup, 10 Hz heartbeat.
+ * Target 400 Hz control loop / 1 kHz hardware timer tick is deferred pending
+ * M2 controller implementation and Phase 7 RV32IM timing validation.
+ */
 #define VP_SCHEDULER_MAX_TASKS    16U
 #define VP_FAST_LOOP_HZ           250U
 #define VP_FAST_LOOP_PERIOD_US    (1000000U / VP_FAST_LOOP_HZ)
@@ -28,6 +33,8 @@
 #define VP_RC_TIMEOUT_MS          1000U
 #define VP_GCS_TIMEOUT_MS         3000U
 #define VP_GNSS_TIMEOUT_MS        2000U
+#define VP_BATTERY_TIMEOUT_MS     2000U
+#define VP_ATTITUDE_TIMEOUT_MS    50U
 #define VP_IMU_TIMEOUT_MS         20U
 #define VP_THROTTLE_ARM_MAX       0.05f
 #define VP_BATT_ARM_MIN_V         14.0f   /* 4S LiPo safe pre-arm minimum */

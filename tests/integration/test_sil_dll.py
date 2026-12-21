@@ -41,6 +41,9 @@ def load_sil():
         ctypes.c_uint32, ctypes.c_double, ctypes.c_double, ctypes.c_float,
         ctypes.c_uint8, ctypes.c_uint8, ctypes.c_float, ctypes.c_bool,
     ]
+    lib.vp_sil_set_attitude.argtypes = [
+        ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_bool,
+    ]
     lib.vp_sil_set_attitude_hint.argtypes = [ctypes.c_float, ctypes.c_float, ctypes.c_float]
     lib.vp_sil_set_landed.argtypes = [ctypes.c_bool]
     lib.vp_sil_force_watchdog_trip.argtypes = [ctypes.c_bool]
@@ -59,6 +62,7 @@ def feed_nominal_sensors(lib, now_us, throttle=0.0):
     lib.vp_sil_set_battery(now_us, 16.0, 2.0, 95.0, True)
     lib.vp_sil_set_rc(now_us, 0.0, 0.0, 0.0, throttle, True)
     lib.vp_sil_set_gnss(now_us, 28.6139, 77.2090, 215.0, 3, 12, 0.9, True)
+    lib.vp_sil_set_attitude(now_us, 0.0, 0.0, 0.0, True)
 
 
 def test_sil_scheduler_rates_and_arm_cycle():
@@ -67,7 +71,7 @@ def test_sil_scheduler_rates_and_arm_cycle():
     lib.vp_sil_set_landed(True)
 
     st = VpSilStatus()
-    # Run 2.0 seconds in 2 ms steps (1000 steps)
+    # Run 1.0 second in 2 ms steps (500 steps)
     for i in range(1, 501):
         feed_nominal_sensors(lib, i * 2000, throttle=0.0)
         lib.vp_sil_step(2000)

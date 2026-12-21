@@ -13,31 +13,30 @@ static void task_fast_control_loop(uint32_t now_us, void *ctx) {
     (void)vp_hal_read_rc(&core->rc);
 
     /*
-     * M1 foundation pass-through: direct RC manual mapping with safe bounding.
-     * M2 replaces this with Mahony AHRS + cascaded rate/attitude/alt/pos PIDs.
+     * M1 foundation policy:
+     * - Only VP_ARM_ARMED authorizes motor commands (bounded manual RC pass-through).
+     * - VP_ARM_FAILSAFE_ACTIVE, VP_ARM_EMERGENCY_STOP, DISARMED, PREARM_FAIL, and
+     *   BOOT_INIT strictly command disarmed outputs (1000 us / 0.0).
+     * - Active closed-loop failsafe descent / RTL is deferred to M2; open-loop
+     *   fixed-throttle descent is intentionally prohibited.
      */
-    bool armed = vp_safety_motors_allowed(&core->safety);
-    float thrust = armed ? core->rc.throttle : 0.0f;
-    float roll = armed ? (core->rc.roll * 0.25f) : 0.0f;
-    float pitch = armed ? (core->rc.pitch * 0.25f) : 0.0f;
-    float yaw = armed ? (core->rc.yaw * 0.25f) : 0.0f;
-
-    if (core->safety.arm_state == VP_ARM_FAILSAFE_ACTIVE) {
-        /* Safe neutral descent placeholder until M2 vertical velocity controller */
-        thrust = 0.20f;
-        roll = 0.0f;
-        pitch = 0.0f;
-        yaw = 0.0f;
-    }
-
-    vp_status_t mix_rc = vp_mixer_quad_x(armed, thrust, roll, pitch, yaw, &core->motors);
-    if (mix_rc != VP_OK) {
+    bool motors_allowed = vp_safety_motors_allowed(&core->safety);
+    if (!motors_allowed) {
         vp_mixer_output_disarmed(&core->motors);
         vp_hal_pwm_disarm_all();
-    } else if (!armed) {
-        vp_hal_pwm_disarm_all();
     } else {
-        (void)vp_hal_pwm_write_us(core->motors.pwm_us);
+        float thrust = core->rc.throttle;
+        float roll = core->rc.roll * 0.25f;
+        float pitch = core->rc.pitch * 0.25f;
+        float yaw = core->rc.yaw * 0.25f;
+
+        vp_status_t mix_rc = vp_mixer_quad_x(true, thrust, roll, pitch, yaw, &core->motors);
+        if (mix_rc != VP_OK) {
+            vp_mixer_output_disarmed(&core->motors);
+            vp_hal_pwm_disarm_all();
+        } else {
+            (void)vp_hal_pwm_write_us(core->motors.pwm_us);
+        }
     }
 
     if (!vp_hal_watchdog_tripped()) {
