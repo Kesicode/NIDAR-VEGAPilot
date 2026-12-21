@@ -1,8 +1,8 @@
 # VEGAPILOT Project State
 
 **Last Updated:** 2026-12-21  
-**Active Branch:** `feature/m1-firmware-foundation`  
-**Current Phase:** Milestone M1 (Phase 1 + Phase 2) Complete — Awaiting PR Review & M2 Approval  
+**Active Branch:** `feature/m1-firmware-foundation` (PR #1 open -> `main`)  
+**Current Phase:** Milestone M1 Safety Review Corrections Complete — Awaiting PR #1 Review & M2 Approval  
 
 ---
 
@@ -11,7 +11,7 @@
 | Milestone | Scope | Status |
 | :--- | :--- | :--- |
 | **M0 (Phase 0)** | Research, NIDAR PS3 & ARIES v3 feasibility, architecture, repo initialization | **DONE** (`main` @ `5c0e394`) |
-| **M1 (Phase 1+2)** | Windows toolchain, CMake, C99 core, `hal_sim`, scheduler, Quad-X mixer, arming/failsafe state machine, `vegapilot_sil.dll`, C unit + Python integration/safety tests | **COMPLETE** (`feature/m1-firmware-foundation`) |
+| **M1 (Phase 1+2)** | Windows toolchain, CMake, C99 core, `hal_sim` (fail-closed PWM auth), scheduler (`250/50/10 Hz`), Quad-X mixer, arming/failsafe state machine, `vegapilot_sil.dll`, C unit + Python integration/safety tests | **COMPLETE (PR #1 open)** |
 | **M2 (Phase 3)** | Mahony AHRS, Alt/Pos estimators, cascaded PIDs, 5-WP mission & RTL logic | **PENDING (Next Up)** |
 | **M3 (Phase 4)** | Python 6-DOF simulator & 12 automated verification scenarios | **PENDING** |
 | **M4 (Phase 5)** | `VEGAPILOT GCS` (12 screens, FastAPI, WebSockets, SQLite) | **PENDING** |
@@ -25,6 +25,6 @@
 - **Desktop Toolchain:** `CMake 4.5.1` (pip), `Ninja 1.13.2` (pip), `MinGW-w64 GCC 16.2.0` (`w64devkit` in `%LOCALAPPDATA%\Programs\w64devkit\bin`)
 - **Python Test Runtime:** `Python 3.11.9`, `pytest 9.2.0`
 - **Latest Desktop Build (`build-sim/`):** PASS (`-std=c99 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wconversion`)
-- **Latest Test Results:** `4/4` CTest unit suites passed (`116` assertions, `0` failed); `7/7` Python `ctypes` SIL integration & safety tests passed
-- **Measured Host Footprint (`vegapilot_core`):** `5,020 B` `.text`, `0 B` `.data`, `0 B` `.bss` (`vegapilot_sil.dll`: `53,095 B`)
+- **Latest Test Results:** `4/4` CTest unit suites passed (`178` assertions, `0` failed); `9/9` Python `ctypes` SIL integration & safety tests passed
+- **Measured `x86_64` Host Footprint (`vegapilot_core`):** `5,376 B` `.text`, `0 B` `.data`, `0 B` `.bss` (`vegapilot_sil.dll`: `53,976 B`). *Note: RV32IM target memory/timing has NOT been validated from x86 builds.*
 - **Hardware Target:** Not connected (ARIES v3 not available locally; `vp_hal_aries_v3_stub.c` intentionally gated)

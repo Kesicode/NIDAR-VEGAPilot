@@ -1,6 +1,6 @@
 # VEGAPILOT Specialist Agent Organization & Ownership Rules
 
-**Central Specification:** [ARCHITECTURE.md](file:///c:/Users/HP/Desktop/drone/documentation/ARCHITECTURE.md)  
+**Central Specification:** [ARCHITECTURE.md](documentation/ARCHITECTURE.md)  
 **Purpose:** Prevent conflicting edits across parallel or multi-session agent workflows and enforce aerospace engineering discipline.
 
 ---

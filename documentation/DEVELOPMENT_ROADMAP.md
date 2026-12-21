@@ -23,14 +23,14 @@
 
 ### Completed Work
 - [x] Inspected local Windows 10 host hardware, RAM, CPU, storage, and available CLI tools.
-- [x] Downloaded and extracted official [NIDAR-26-27-Rulebook-Ver_2_2.pdf](file:///c:/Users/HP/Desktop/drone/research/nidar_official/NIDAR-26-27-Rulebook-Ver_2_2.pdf).
+- [x] Downloaded and extracted official [NIDAR-26-27-Rulebook-Ver_2_2.pdf](../research/nidar_official/NIDAR-26-27-Rulebook-Ver_2_2.pdf).
 - [x] Verified ARIES v3 / THEJAS32 / VEGA ET1031 hardware specs, memory map, linker scripts (`link.lds`, `link1.lds`), and Windows RISC-V toolchain links via `riscv-vega/vega-bsp`.
 - [x] Audited 6 mandatory + 6 supplementary open-source UAV/VEGA repositories via live GitHub/GitLab APIs.
 - [x] Initialized VEGAPILOT workspace tree and authored Phase 0 engineering documentation suite.
 
 ### Pending Work (Next Up After M1 Review & M2 Approval)
 - [x] **Milestone 1 (Phase 1 & 2):** Installed CMake `4.5.1`, Ninja `1.13.2`, MinGW-w64 GCC `16.2.0` (`w64devkit`), Python `pytest 9.2.0`.
-- [x] Implemented `firmware/hal/` (`vp_hal.h`, `vp_hal_sim.c`, `vp_hal_aries_v3_stub.c`), `firmware/core/` (`vp_core.c`, `vp_scheduler.c`, `vp_sil_api.c`), `firmware/mixer/` (`vp_mixer.c`), `firmware/failsafe/` (`vp_arming.c`), C unit tests (`4/4`), and Python SIL safety/integration tests (`7/7`).
+- [x] Implemented `firmware/hal/` (`vp_hal.h`, `vp_hal_sim.c`, `vp_hal_aries_v3_stub.c`) with fail-closed PWM authorization, `firmware/core/` (`vp_core.c`, `vp_scheduler.c`, `vp_sil_api.c`), `firmware/mixer/` (`vp_mixer.c`), `firmware/failsafe/` (`vp_arming.c`), C unit tests (`4/4`, `178` assertions), and Python SIL safety/integration tests (`9/9`).
 - [ ] **Milestone 2 (Phase 3):** Implement `firmware/sensors/`, `firmware/estimator/` (Mahony AHRS + Alt/Pos fusion), `firmware/control/` (cascaded rate/attitude/alt/pos PIDs), `firmware/navigation/` (5-WP mission + RTL), and `firmware/flight_modes/`.
 - [ ] Build `simulation/` 6-DOF quadrotor & all 12 automated test scenarios.
 - [ ] Build `gcs/` FastAPI + SQLite + React/TS/Tailwind/MapLibre 12-screen GCS.
@@ -41,7 +41,7 @@
 - **Desktop Firmware Build (`build-sim/`):** `PASSING` (`vegapilot_core`, `vegapilot_hal_sim`, `vegapilot_sil.dll`, 4 unit test executables; `0` warnings under `-Werror`)
 - **RISC-V Target Build:** `NOT YET CONFIGURED` (Gated on Phase 7 physical hardware)
 - **GCS Build:** `NOT YET INITIALIZED` (Scheduled for Phase 5)
-- **Automated Tests:** `4/4` CTest suites passed (`116/116` assertions); `7/7` Python `ctypes` SIL integration & safety tests passed
+- **Automated Tests:** `4/4` CTest suites passed (`178/178` assertions); `9/9` Python `ctypes` SIL integration & safety tests passed
 
 ### Known Issues & Hardware Dependencies
 1. **No physical ARIES v3 board:** All hardware register drivers (`hal_aries_v3`) remain unverified on silicon until Top-100 boards arrive.

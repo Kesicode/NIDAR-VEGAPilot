@@ -41,8 +41,8 @@ Measured directly on the target workstation (`c:\Users\HP\Desktop\drone`):
 
 ### Sources Inspected
 - Official NIDAR Website: https://www.nidar.org.in/
-- Official Rulebook PDF (locally archived at [NIDAR-26-27-Rulebook-Ver_2_2.pdf](file:///c:/Users/HP/Desktop/drone/research/nidar_official/NIDAR-26-27-Rulebook-Ver_2_2.pdf)): https://www.nidar.org.in/fallback/NIDAR-26-27-Rulebook-Ver_2_2.pdf
-- Official PS3 Brief PDF (archived at [Problem_Statement_Brief_NIDAR_VEGAPilot.pdf](file:///c:/Users/HP/Desktop/drone/research/nidar_official/Problem_Statement_Brief_NIDAR_VEGAPilot.pdf)): https://www.nidar.org.in/PROBLEM_STATEMENTS2026/Problem%20Statement%20Brief%20-%20NIDAR%20VEGAPilot.pdf
+- Official Rulebook PDF (locally archived at [NIDAR-26-27-Rulebook-Ver_2_2.pdf](../research/nidar_official/NIDAR-26-27-Rulebook-Ver_2_2.pdf)): https://www.nidar.org.in/fallback/NIDAR-26-27-Rulebook-Ver_2_2.pdf
+- Official PS3 Brief PDF (archived at [Problem_Statement_Brief_NIDAR_VEGAPilot.pdf](../research/nidar_official/Problem_Statement_Brief_NIDAR_VEGAPilot.pdf)): https://www.nidar.org.in/PROBLEM_STATEMENTS2026/Problem%20Statement%20Brief%20-%20NIDAR%20VEGAPilot.pdf
 
 ### Verified Competition Rules & Constraints
 
@@ -96,7 +96,7 @@ Measured directly on the target workstation (`c:\Users\HP\Desktop\drone`):
      - Return-to-Launch (120 pts: autonomous landing 120, manual landing assist 80)
      - GCS Integration (100 pts: connection, mission upload, live telemetry, battery, mission progress — 20 each)
 
-*(Full Requirements Traceability Matrix is maintained in [REQUIREMENTS.md](file:///c:/Users/HP/Desktop/drone/documentation/REQUIREMENTS.md).)*
+*(Full Requirements Traceability Matrix is maintained in [REQUIREMENTS.md](REQUIREMENTS.md).)*
 
 ---
 
@@ -161,7 +161,7 @@ Measured directly on the target workstation (`c:\Users\HP\Desktop\drone`):
 
 ## 5. Existing Open-Source UAV Software Evaluation
 
-*(Full repository audit matrix is in [THIRD_PARTY_COMPONENTS.md](file:///c:/Users/HP/Desktop/drone/documentation/THIRD_PARTY_COMPONENTS.md).)*
+*(Full repository audit matrix is in [THIRD_PARTY_COMPONENTS.md](THIRD_PARTY_COMPONENTS.md).)*
 
 - **PX4-Autopilot (BSD-3-Clause, 628 MB repo):** Too large for 256 KB SRAM; depends on NuttX/POSIX + uORB + C++ templates. **Reuse:** Architectural patterns (cascaded rate/attitude/position controller structure, mixer math, arming preflight checks, state machine design).
 - **ArduPilot (GPL-3.0, 716 MB repo):** Incompatible license for proprietary/MIT firmware mixing without GPL propagation, and far too large for 256 KB SRAM. **Reuse:** Reference only for navigation & failsafe behavior semantics.

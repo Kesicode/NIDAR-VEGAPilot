@@ -8,7 +8,7 @@
 
 1. **Zero Real Motor Actuation on Desktop:** Desktop SIL builds compile with `VEGAPILOT_DESKTOP_SIL=1`. No serial/PWM hardware motor drivers are linked.
 2. **Propeller-Free Bench Rule:** When ARIES v3 hardware arrives, all ESC/PWM bench tests must occur with **propellers removed**, power-limited supply, and explicit bench test mode.
-3. **Explicit Arming State Machine:** Motors stay strictly at `MOTOR_DISARMED_PWM` (`1000 us` / normalized `0.0`) in all non-armed states.
+3. **Explicit Arming State Machine & Fail-Closed HAL Boundary:** Motors stay strictly at `VP_PWM_DISARMED_US` (`1000 us` / normalized `0.0`) whenever not authorized. In M1 (prior to M2 closed-loop stabilization/descent controllers), only `VP_ARM_ARMED` authorizes motor writes at the HAL boundary (`vp_hal_pwm_write_us()`); `VP_ARM_FAILSAFE_ACTIVE` (recoverable failsafes) records supervisory target `RTL`/`LAND` while forcing `1000 us` disarmed output until M2 controllers are validated. Loss of essential flight-control capability (`VP_FS_IMU_FAULT`, `VP_FS_ATTITUDE_FAULT`, `VP_FS_ATTITUDE_LIMIT`, `VP_FS_WATCHDOG`, `VP_FS_MISSION_ABORT`) transitions immediately to `VP_ARM_EMERGENCY_STOP` and cuts motors.
 
 ```mermaid
 stateDiagram-v2
