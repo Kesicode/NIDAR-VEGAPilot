@@ -9,3 +9,4 @@
 | **ADR-005** | 2026-12-21 | **MAVLink v2 C Header Subset + `pymavlink` on GCS** | `mavlink/COPYING` grants MIT license on generated C headers; lightweight enough for 256 KB SRAM (~1.8–3.2 KB/s) vs heavy C++ MAVSDK. |
 | **ADR-006** | 2026-12-21 | **MinGW-w64 (WinLibs GCC) + CMake on Windows Host** | Lightweight native Windows C99 toolchain matching GCC flags (`-std=c99 -Wall -Wextra -Werror`) used later by `riscv32-vega-elf-gcc`, without requiring Docker or heavy VS IDE installs. |
 | **ADR-007** | 2026-12-21 | **Static-Only Memory Policy (`no malloc` in firmware)** | Prevents heap fragmentation and guarantees deterministic RAM footprint inside 256 KB SRAM. |
+| **ADR-008** | 2026-12-21 | **Portable `w64devkit` + pip `cmake`/`ninja` on Windows Host** | `winget` MSI/portable installers stalled waiting on UAC/COM extraction; user-space `w64devkit` (`GCC 16.2.0`) + pip `cmake`/`ninja` install cleanly without admin elevation. |

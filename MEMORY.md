@@ -17,6 +17,7 @@
 2. **Host Workstation Constraints:**
    - Windows 10 Home x64, Intel Core i3-1005G1 (2C/4T @ 1.20 GHz), **3.8 GB RAM**, 61.77 GB free disk.
    - **PowerShell quirk:** `npm.ps1` is blocked by ExecutionPolicy; always use `npm.cmd` (or `cmd /c npm`). PowerShell 5.1 does not support `&&` (use `;`).
+   - **Desktop C99 Toolchain:** `CMake 4.5.1` + `Ninja 1.13.2` (installed via `pip`) and portable `w64devkit` (`MinGW-w64 GCC 16.2.0` at `%LOCALAPPDATA%\Programs\w64devkit\bin`). Build via `.\scripts\build_sim.ps1`.
    - **No Gazebo/Docker:** 3.8 GB RAM cannot support Gazebo + PX4 SITL. Use lightweight **Python + C-DLL (`vegapilot_sil.dll`)** SIL.
 3. **NIDAR PS3 Compliance Rules (Rulebook v2.2):**
    - ARIES v3 must be the **sole** autopilot MCU (no companion computer or secondary MCU).
