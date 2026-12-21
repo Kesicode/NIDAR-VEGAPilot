@@ -1,0 +1,11 @@
+# VEGAPILOT Architectural & Engineering Decisions Log (ADR)
+
+| ID | Date | Decision | Rationale |
+| :--- | :--- | :--- | :--- |
+| **ADR-001** | 2026-12-21 | **Pure C99 Indigenous Firmware Core (No PX4/ArduPilot port)** | ARIES v3 executes code+data out of 256 KB SRAM on soft-float `RV32IM` @ 100 MHz (`link.lds`). PX4/ArduPilot exceed RAM/ROM by ~10x and ArduPilot is GPL-3.0. |
+| **ADR-002** | 2026-12-21 | **Bare-Metal Deterministic Tick Scheduler over FreeRTOS (for Phase 2/7 baseline)** | `cdac-vega/operating-systems/FreeRTOS` is access-gated (404), and RTOS thread stacks consume scarce SRAM. Bare-metal 1 kHz tick + ISR ring buffers is deterministic and portable. |
+| **ADR-003** | 2026-12-21 | **Twin-Backend HAL (`hal_sim` vs `hal_aries_v3`)** | Physical ARIES v3 board is unavailable. Isolating all hardware access behind `firmware/hal/*.h` enables full desktop SIL verification while keeping unverified hardware stubs strictly separate. |
+| **ADR-004** | 2026-12-21 | **Custom Python 6-DOF + C-DLL SIL over Gazebo/PX4 SITL** | Host laptop has 3.8 GB RAM (Windows 10, 2C/4T i3-1005G1). Gazebo is infeasible; Python + `vegapilot_sil.dll` runs in <150 MB RAM with deterministic fault injection. |
+| **ADR-005** | 2026-12-21 | **MAVLink v2 C Header Subset + `pymavlink` on GCS** | `mavlink/COPYING` grants MIT license on generated C headers; lightweight enough for 256 KB SRAM (~1.8–3.2 KB/s) vs heavy C++ MAVSDK. |
+| **ADR-006** | 2026-12-21 | **MinGW-w64 (WinLibs GCC) + CMake on Windows Host** | Lightweight native Windows C99 toolchain matching GCC flags (`-std=c99 -Wall -Wextra -Werror`) used later by `riscv32-vega-elf-gcc`, without requiring Docker or heavy VS IDE installs. |
+| **ADR-007** | 2026-12-21 | **Static-Only Memory Policy (`no malloc` in firmware)** | Prevents heap fragmentation and guarantees deterministic RAM footprint inside 256 KB SRAM. |
