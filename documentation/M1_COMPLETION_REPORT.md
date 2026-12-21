@@ -5,38 +5,47 @@
 **Remote:** `https://github.com/adwGlitch/VEGAPILOT.git`  
 **Date:** 2026-12-21  
 
----
-
-## 1. Objectives Delivered
-
-1. **GitHub & Project Memory Infrastructure:**
-   - Initialized local Git repository on `main`, added [`.gitignore`](../.gitignore), scanned for secrets (0 hits), committed Phase 0 baseline (`5c0e394`), and pushed to `origin/main`.
-   - Created persistent cross-session memory files: [AGENTS.md](../AGENTS.md), [MEMORY.md](../MEMORY.md), [PROJECT_STATE.md](../PROJECT_STATE.md), [DECISIONS.md](../DECISIONS.md), and [TASKS.md](../TASKS.md).
-2. **Windows Desktop Build & Test Toolchain:**
-   - Installed `CMake 4.5.1` + `Ninja 1.13.2` (via `pip`) and portable `MinGW-w64 GCC 16.2.0` (`w64devkit` in `%LOCALAPPDATA%\Programs\w64devkit\bin`) plus `pytest 9.2.0`.
-   - Automated build & verification script: [build_sim.ps1](../scripts/build_sim.ps1).
-3. **Portable C99 Firmware Core, Failsafe Policy & HAL Authorization:**
-   - [CMakeLists.txt](../CMakeLists.txt) compiling `vegapilot_core`, `vegapilot_hal_sim`, `vegapilot_sil.dll`, and 4 CTest binaries under strict C99 flags (`-std=c99 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wconversion`).
-   - **Fail-Closed HAL (`firmware/hal/`):** [vp_hal.h](../firmware/hal/vp_hal.h), desktop backend [vp_hal_sim.c](../firmware/hal/vp_hal_sim.c), and strictly unimplemented Phase 7 target guard [vp_hal_aries_v3_stub.c](../firmware/hal/vp_hal_aries_v3_stub.c). `vp_hal_pwm_write_us()` requires a registered `vp_hal_motor_auth_fn_t` returning `true`, otherwise it rejects the write with `VP_ERR_SAFETY_LOCK` and forces all outputs to `VP_PWM_DISARMED_US` (`1000 us`).
-   - **Core & Scheduler (`firmware/core/`):** [vp_config.h](../firmware/core/vp_config.h), [vp_types.h](../firmware/core/vp_types.h), polled deterministic periodic scheduler [vp_scheduler.c](../firmware/core/vp_scheduler.c), [vp_core.c](../firmware/core/vp_core.c), and C ABI bridge [vp_sil_api.c](../firmware/core/vp_sil_api.c).
-     - **Implemented & Tested in M1:** Polled `vp_scheduler_step(sched, now_us)` running `fast_ctl` at **250 Hz** (`4000 us`), `safety_sup` at **50 Hz** (`20000 us`), and `heartbeat` at **10 Hz** (`100000 us`).
-     - **Deferred Pending M2 / Phase 7 Validation:** Target **1000 Hz** ARIES v3 hardware timer interrupt tick and optional promotion of the inner control loop to **400 Hz** (`2500 us`).
-   - **Quad-X Mixer (`firmware/mixer/`):** [vp_mixer.c](../firmware/mixer/vp_mixer.c) enforcing disarmed `1000 us` lockout, `NaN` protection, collective thrust desaturation preserving differential roll/pitch authority, and `[1050, 2000] us` armed bounds.
-   - **Arming, Sensor Health & Explicit Failsafe Policy (`firmware/failsafe/`):** [vp_arming.c](../firmware/failsafe/vp_arming.c) enforces pre-arm and runtime health checks across IMU, battery (valid, finite, non-stale `<= 2000 ms`, voltage), RC link, GNSS, attitude (valid, finite, non-stale `<= 50 ms`, tilt `<= 65 deg`), and watchdog:
-     - **Loss of Essential Flight-Control Capability** (`VP_FS_IMU_FAULT`, `VP_FS_ATTITUDE_FAULT`, `VP_FS_ATTITUDE_LIMIT`, `VP_FS_WATCHDOG`, `VP_FS_MISSION_ABORT`): immediate `VP_ARM_EMERGENCY_STOP` / `VP_MODE_EMERGENCY_STOP` and `1000 us` motor cut.
-     - **Recoverable Failsafes** (`VP_FS_LOW_BATT_CRIT`, `VP_FS_BATT_FAULT`, `VP_FS_RC_LOSS`, `VP_FS_GCS_LOSS`, or `VP_FS_GNSS_LOSS` in GNSS modes): transitions to `VP_ARM_FAILSAFE_ACTIVE` with supervisory mode target (`VP_MODE_RTL` or `VP_MODE_LAND`). **Placeholder pending M2:** because no closed-loop attitude/vertical-velocity/RTL controller exists in M1, `vp_safety_motors_allowed()` returns `false` during `VP_ARM_FAILSAFE_ACTIVE` and forces `1000 us` disarmed outputs (open-loop fixed-throttle descent is explicitly prohibited).
+> [!IMPORTANT]
+> **Scope Notice:** M1 validates desktop C99 foundation infrastructure in `x86_64` Software-in-the-Loop (SIL) only. **M1 does NOT implement attitude/altitude/position control, hover, RTL, or autonomous landing; it does NOT establish ARIES v3 hardware readiness, RV32IM WCET compliance, or NIDAR PS3 flight compliance.**
 
 ---
 
-## 2. Verified Build & Test Results (Executed After PR #1 Corrections)
+## 1. Objectives Delivered (Implemented vs. Placeholder vs. Deferred)
+
+### A. Implemented & Verified in M1 (Desktop `x86_64` SIL)
+1. **GitHub & Project Memory:** Connected `origin`, pushed Phase 0 `main`, opened PR #1 on `feature/m1-firmware-foundation`, created [AGENTS.md](../AGENTS.md), [MEMORY.md](../MEMORY.md), [PROJECT_STATE.md](../PROJECT_STATE.md), [DECISIONS.md](../DECISIONS.md), and [TASKS.md](../TASKS.md).
+2. **Windows Desktop Toolchain:** `CMake 4.5.1`, `Ninja 1.13.2`, `MinGW-w64 GCC 16.2.0` (`w64devkit`), `pytest 9.2.0`, automated via [build_sim.ps1](../scripts/build_sim.ps1).
+3. **Fail-Closed HAL (`firmware/hal/`):** [vp_hal.h](../firmware/hal/vp_hal.h), [vp_hal_sim.c](../firmware/hal/vp_hal_sim.c), and `#error`-guarded [vp_hal_aries_v3_stub.c](../firmware/hal/vp_hal_aries_v3_stub.c). `vp_hal_pwm_write_us()` requires a registered `vp_hal_motor_auth_fn_t` returning `true`, otherwise it returns `VP_ERR_SAFETY_LOCK` and forces all PWM channels to `1000 us`.
+4. **Core & Polled Scheduler (`firmware/core/`):** [vp_config.h](../firmware/core/vp_config.h), [vp_types.h](../firmware/core/vp_types.h), [vp_scheduler.c](../firmware/core/vp_scheduler.c), [vp_core.c](../firmware/core/vp_core.c), and C ABI [vp_sil_api.c](../firmware/core/vp_sil_api.c).
+   - Polled `vp_scheduler_step(sched, now_us)` executes `safety_sup` (`50 Hz`, index 0) **before** `fast_ctl` (`250 Hz`, index 1) and `heartbeat` (`10 Hz`, index 2).
+5. **Quad-X Mixer (`firmware/mixer/`):** [vp_mixer.c](../firmware/mixer/vp_mixer.c) enforcing disarmed `1000 us` lockout, `NaN` protection, collective thrust desaturation, and `[1050, 2000] us` armed bounds.
+6. **Arming, Attitude Authority, Timestamp Bounds & Failsafes (`firmware/failsafe/`):** [vp_arming.c](../firmware/failsafe/vp_arming.c):
+   - Requires explicit valid, finite, non-stale (`<= 50 ms`) `vp_attitude_t` (`valid == true`); zero-initialized attitude blocks arming.
+   - Enforces wraparound-safe `uint32_t` timestamp checks with bounded future skew tolerance (`<= 4000 us`), rejecting stale or excessively future samples.
+   - Enforces valid, finite, non-stale (`<= 2000 ms`) battery readings; invalid/stale battery triggers `VP_FS_BATT_FAULT`.
+   - `vp_safety_fast_check()` runs at `250 Hz` (`<= 4 ms` worst-case latency) prior to PWM output for IMU, RC, attitude, and watchdog faults; `vp_safety_update()` runs at `50 Hz` (`<= 20 ms` worst-case latency) for battery, GNSS, and GCS checks; HAL watchdog trip revokes PWM authorization immediately (`0`-tick).
+   - Loss of essential control (`IMU_FAULT`, `ATTITUDE_FAULT`, `ATTITUDE_LIMIT`, `WATCHDOG`, `MISSION_ABORT`) transitions immediately to `EMERGENCY_STOP` (`1000 us`).
+
+### B. Supervisory Placeholders in M1 (No Closed-Loop Flight Control Yet)
+- **M1 Motor Authorization:** `vp_safety_motors_allowed()` authorizes motor outputs **only** in `VP_ARM_ARMED` (bounded manual RC pass-through in `task_fast_control_loop`).
+- **Recoverable Failsafes (`VP_ARM_FAILSAFE_ACTIVE`):** Critical battery, battery fault, RC loss, GCS loss, or GNSS loss in GNSS-dependent modes sets the supervisory `flight_mode` target (`VP_MODE_RTL` or `VP_MODE_LAND`), while **M1 forces all motors to `1000 us` disarmed** because closed-loop stabilization, vertical-velocity descent, and RTL navigation do not exist yet.
+
+### C. Deferred & Hardware-Unverified Scope
+- **M2 (Phase 3):** Sensor calibration/LPF, Mahony AHRS attitude estimator, altitude/position fusion, cascaded PIDs, controlled descent, 5-WP mission, and RTL guidance.
+- **M3–M5 (Phases 4–6):** 6-DOF Python simulation & 12 scenarios, `VEGAPILOT GCS`, MAVLink v2 integration.
+- **Phase 7 (Hardware Unverified):** ARIES v3 `hal_aries_v3`, `1000 Hz` hardware timer ISR, optional `400 Hz` control loop promotion, `RV32IM` flash/SRAM size (`riscv32-vega-elf-size`), `RV32IM` WCET benchmarking, physical sensors/ESCs, flight readiness, and NIDAR PS3 validation.
+
+---
+
+## 2. Verified Build & Test Results (Executed After Final M1 Review Fixes)
 
 - **Build (`powershell -ExecutionPolicy Bypass -File .\scripts\build_sim.ps1`):** **PASS** (0 errors, 0 warnings).
-- **CTest Unit Suites (`ctest --test-dir build-sim -V`):** **4/4 PASSED (178/178 assertions)**
-  - `test_scheduler`: **59** assertions, 0 failed (`0.01 s`) — nominal periodicity, enable/disable, delayed calls, missed periods/overruns, `UINT32_MAX` wraparound, execution accounting, capacity bounds.
-  - `test_mixer`: **42** assertions, 0 failed (`0.02 s`) — disarmed lockout, `NaN` safety, Quad-X directional signs, collective desaturation.
-  - `test_arming`: **38** assertions, 0 failed (`0.01 s`) — pre-arm gating, invalid/stale/non-finite battery & attitude checks, recoverable vs control-loss failsafe transitions, mid-air disarm lock, emergency-stop clear gating.
-  - `test_hal_sim`: **39** assertions, 0 failed (`0.03 s`) — fail-closed PWM authorization gate, `[1000, 2000] us` clamping, monotonic time, telemetry ring buffer, watchdog state.
-- **Python `ctypes` Integration & Safety Tests (`python -m pytest tests/integration tests/safety -v`):** **9/9 PASSED (`0.07 s`)**
+- **CTest Unit Suites (`ctest --test-dir build-sim -V`):** **4/4 PASSED (194/194 assertions)**
+  - `test_scheduler`: **59** assertions, 0 failed (`0.02 s`)
+  - `test_mixer`: **42** assertions, 0 failed (`0.01 s`)
+  - `test_arming`: **54** assertions, 0 failed (`0.01 s`) — includes attitude authority, wraparound/future/stale timestamp bounds, battery/attitude faults, and `vp_safety_fast_check`
+  - `test_hal_sim`: **39** assertions, 0 failed (`0.01 s`) — includes fail-closed PWM authorization gate
+- **Python `ctypes` Integration & Safety Tests (`python -m pytest tests/integration tests/safety -v`):** **12/12 PASSED (`0.07 s`)**
   - `tests/integration/test_sil_dll.py::test_sil_scheduler_rates_and_arm_cycle`
   - `tests/safety/test_safety_invariants.py::test_disarmed_motor_lockout_under_full_throttle`
   - `tests/safety/test_safety_invariants.py::test_nan_imu_blocks_arming_and_cuts_motors_in_flight`
@@ -46,6 +55,9 @@
   - `tests/safety/test_safety_invariants.py::test_rc_and_gcs_link_loss_trigger_rtl_with_m1_safe_cut`
   - `tests/safety/test_safety_invariants.py::test_gnss_loss_blocks_and_degrades_auto_modes`
   - `tests/safety/test_safety_invariants.py::test_hal_motor_output_authorization_blocks_prohibited_states`
+  - `tests/safety/test_safety_invariants.py::test_missing_attitude_source_cannot_arm`
+  - `tests/safety/test_safety_invariants.py::test_excessive_future_timestamp_rejected_in_sil`
+  - `tests/safety/test_safety_invariants.py::test_supervisor_ordering_and_fast_fault_latency_between_steps`
 
 ---
 
@@ -55,21 +67,11 @@ Measured via GNU `size` ([check_sram_budget.py](../scripts/check_sram_budget.py)
 
 | Module / Artifact | `.text` (B) | `.data` (B) | `.bss` (B) | Total (B) |
 | :--- | ---: | ---: | ---: | ---: |
-| `vp_core.c.obj` | 964 | 0 | 0 | 964 |
+| `vp_core.c.obj` | 1,120 | 0 | 0 | 1,120 |
 | `vp_scheduler.c.obj` | 596 | 0 | 0 | 596 |
-| `vp_arming.c.obj` | 2,268 | 0 | 0 | 2,268 |
+| `vp_arming.c.obj` | 3,484 | 0 | 0 | 3,484 |
 | `vp_mixer.c.obj` | 1,548 | 0 | 0 | 1,548 |
-| **Total `vegapilot_core` objects (`x86_64`)** | **5,376** | **0** | **0** | **5,376** |
+| **Total `vegapilot_core` objects (`x86_64`)** | **6,748** | **0** | **0** | **6,748** |
 
-- **Host build artifacts:** `libvegapilot_core.a` (`12,042 B`), `libvegapilot_hal_sim.a` (`6,424 B`), `vegapilot_sil.dll` (`53,976 B`).
-- **Scope Disclaimer:** These numbers are **Windows `x86_64` host measurements only**. They do **not** validate `RV32IM` flash/SRAM size or execution timing; `RV32IM` memory and WCET validation must be performed with `riscv32-vega-elf-gcc` / `riscv32-vega-elf-size` and ARIES v3 hardware in Phase 7.
-
----
-
-## 4. Known Issues & Next Milestone
-
-- **Known Issues:**
-  1. `winget` stalled on UAC/COM extraction during initial setup; resolved cleanly by using user-space `w64devkit` + `pip` (`cmake`/`ninja`).
-  2. M1 `task_fast_control_loop` uses bounded manual RC pass-through when `VP_ARM_ARMED` and cuts motors (`1000 us`) during `VP_ARM_FAILSAFE_ACTIVE` until M2 implements closed-loop attitude, altitude, and navigation controllers.
-  3. ARIES v3 hardware (`vp_hal_aries_v3_stub.c`) remains unimplemented and unverified pending board delivery.
-- **Next Milestone (M2 — Phase 3, Awaiting PR #1 Review & Approval):** Implement `firmware/sensors/` (calibration + Butterworth LPF), `firmware/estimator/` (Mahony AHRS + Baro/GNSS alt/pos fusion), `firmware/control/` (cascaded rate/attitude/alt/pos PIDs), `firmware/navigation/` (5-waypoint mission + RTL), and `firmware/flight_modes/`, verified by C unit tests and closed-loop step tests.
+- **Host build artifacts:** `libvegapilot_core.a` (`13,796 B`), `libvegapilot_hal_sim.a` (`6,424 B`), `vegapilot_sil.dll` (`55,058 B`).
+- **Simulation Timing vs. Hardware WCET Disclaimer:** All M1 sizes and timings are **Windows `x86_64` desktop simulation measurements only**. They do **not** validate `RV32IM` flash/SRAM usage, interrupt latency, or hardware WCET on ARIES v3.

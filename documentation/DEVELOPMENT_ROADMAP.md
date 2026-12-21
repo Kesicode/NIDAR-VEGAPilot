@@ -30,7 +30,7 @@
 
 ### Pending Work (Next Up After M1 Review & M2 Approval)
 - [x] **Milestone 1 (Phase 1 & 2):** Installed CMake `4.5.1`, Ninja `1.13.2`, MinGW-w64 GCC `16.2.0` (`w64devkit`), Python `pytest 9.2.0`.
-- [x] Implemented `firmware/hal/` (`vp_hal.h`, `vp_hal_sim.c`, `vp_hal_aries_v3_stub.c`) with fail-closed PWM authorization, `firmware/core/` (`vp_core.c`, `vp_scheduler.c`, `vp_sil_api.c`), `firmware/mixer/` (`vp_mixer.c`), `firmware/failsafe/` (`vp_arming.c`), C unit tests (`4/4`, `178` assertions), and Python SIL safety/integration tests (`9/9`).
+- [x] Implemented `firmware/hal/` (`vp_hal.h`, `vp_hal_sim.c`, `vp_hal_aries_v3_stub.c`) with fail-closed PWM authorization, `firmware/core/` (`vp_core.c`, `vp_scheduler.c`, `vp_sil_api.c`), `firmware/mixer/` (`vp_mixer.c`), `firmware/failsafe/` (`vp_arming.c`), C unit tests (`4/4`, `194` assertions), and Python SIL safety/integration tests (`12/12`).
 - [ ] **Milestone 2 (Phase 3):** Implement `firmware/sensors/`, `firmware/estimator/` (Mahony AHRS + Alt/Pos fusion), `firmware/control/` (cascaded rate/attitude/alt/pos PIDs), `firmware/navigation/` (5-WP mission + RTL), and `firmware/flight_modes/`.
 - [ ] Build `simulation/` 6-DOF quadrotor & all 12 automated test scenarios.
 - [ ] Build `gcs/` FastAPI + SQLite + React/TS/Tailwind/MapLibre 12-screen GCS.
@@ -41,7 +41,7 @@
 - **Desktop Firmware Build (`build-sim/`):** `PASSING` (`vegapilot_core`, `vegapilot_hal_sim`, `vegapilot_sil.dll`, 4 unit test executables; `0` warnings under `-Werror`)
 - **RISC-V Target Build:** `NOT YET CONFIGURED` (Gated on Phase 7 physical hardware)
 - **GCS Build:** `NOT YET INITIALIZED` (Scheduled for Phase 5)
-- **Automated Tests:** `4/4` CTest suites passed (`178/178` assertions); `9/9` Python `ctypes` SIL integration & safety tests passed
+- **Automated Tests:** `4/4` CTest suites passed (`194/194` assertions); `12/12` Python `ctypes` SIL integration & safety tests passed
 
 ### Known Issues & Hardware Dependencies
 1. **No physical ARIES v3 board:** All hardware register drivers (`hal_aries_v3`) remain unverified on silicon until Top-100 boards arrive.

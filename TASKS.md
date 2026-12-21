@@ -11,9 +11,9 @@
 - [x] Implement `firmware/core/` (`vp_types.h`, `vp_config.h`, `vp_scheduler.h/.c`, `vp_core.h/.c`, `vp_sil_api.h/.c`)
 - [x] Implement `firmware/mixer/` (`vp_mixer.h/.c` — Quad-X allocation, desaturation, `[0,1]` clamping, disarmed lockout)
 - [x] Implement `firmware/failsafe/` (`vp_arming.h/.c` — explicit arming state machine, strict sensor/battery/attitude health, recoverable vs control-loss failsafe policy)
-- [x] Implement `tests/unit/` C unit tests (`test_scheduler`, `test_mixer`, `test_arming`, `test_hal_sim` — 178/178 assertions passed)
-- [x] Implement `tests/integration/` and `tests/safety/` Python `ctypes` tests against `vegapilot_sil.dll` (9/9 passed)
-- [x] Address PR #1 safety review corrections (failsafe motor policy, scheduler timing clarity & tests, battery/attitude health, HAL PWM auth boundary, repo-relative Markdown links)
+- [x] Implement `tests/unit/` C unit tests (`test_scheduler`, `test_mixer`, `test_arming`, `test_hal_sim` — 194/194 assertions passed)
+- [x] Implement `tests/integration/` and `tests/safety/` Python `ctypes` tests against `vegapilot_sil.dll` (12/12 passed)
+- [x] Address PR #1 safety review corrections (failsafe motor policy, scheduler timing clarity & tests, battery/attitude health, explicit attitude authority, wraparound timestamp bounds, supervisor/fast-loop latency, HAL PWM auth boundary, audited `SAFETY_CASE.md` & repo-relative Markdown links)
 - [ ] Await PR #1 review & merge approval from Project Lead before starting M2
 
 ---

@@ -25,6 +25,6 @@
 - **Desktop Toolchain:** `CMake 4.5.1` (pip), `Ninja 1.13.2` (pip), `MinGW-w64 GCC 16.2.0` (`w64devkit` in `%LOCALAPPDATA%\Programs\w64devkit\bin`)
 - **Python Test Runtime:** `Python 3.11.9`, `pytest 9.2.0`
 - **Latest Desktop Build (`build-sim/`):** PASS (`-std=c99 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wconversion`)
-- **Latest Test Results:** `4/4` CTest unit suites passed (`178` assertions, `0` failed); `9/9` Python `ctypes` SIL integration & safety tests passed
-- **Measured `x86_64` Host Footprint (`vegapilot_core`):** `5,376 B` `.text`, `0 B` `.data`, `0 B` `.bss` (`vegapilot_sil.dll`: `53,976 B`). *Note: RV32IM target memory/timing has NOT been validated from x86 builds.*
+- **Latest Test Results:** `4/4` CTest unit suites passed (`194` assertions, `0` failed); `12/12` Python `ctypes` SIL integration & safety tests passed
+- **Measured `x86_64` Host Footprint (`vegapilot_core`):** `6,748 B` `.text`, `0 B` `.data`, `0 B` `.bss` (`vegapilot_sil.dll`: `55,058 B`). *Note: RV32IM target memory/WCET and flight/NIDAR readiness are NOT validated from desktop SIL builds.*
 - **Hardware Target:** Not connected (ARIES v3 not available locally; `vp_hal_aries_v3_stub.c` intentionally gated)

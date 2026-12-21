@@ -11,7 +11,7 @@ All notable engineering milestones for **VEGAPILOT** are recorded here.
 - Implemented portable C99 firmware core (`vp_config.h`, `vp_types.h`, `vp_scheduler.c`, `vp_core.c`, `vp_sil_api.c`), simulation HAL (`vp_hal.h`, `vp_hal_sim.c`), Quad-X motor mixer (`vp_mixer.c`), and arming/safety state machine (`vp_arming.c`), keeping `vp_hal_aries_v3_stub.c` strictly unimplemented until Phase 7.
 - Built `vegapilot_sil.dll`, `libvegapilot_core.a`, `libvegapilot_hal_sim.a`, and 4 CTest executables (`test_scheduler`, `test_mixer`, `test_arming`, `test_hal_sim`).
 - Added Python `ctypes` integration & safety test suites and automation scripts (`scripts/build_sim.ps1`, `scripts/check_sram_budget.py`).
-- Addressed PR #1 safety review corrections: removed open-loop 20% failsafe thrust placeholder, enforced fail-closed HAL PWM authorization contract, hardened battery/attitude/IMU/RC/GNSS health checks, added scheduler timing/overrun/wraparound tests, and standardized repo-relative Markdown links.
+- Addressed PR #1 safety review corrections: removed open-loop 20% failsafe thrust placeholder, enforced fail-closed HAL PWM authorization contract, hardened battery/attitude/IMU/RC/GNSS health checks, enforced explicit attitude authority, added wraparound-safe timestamp bounds (`<= 4000 us` future skew), ordered `50 Hz` supervisor before `250 Hz` fast loop with `250 Hz` fast fault gating, added scheduler timing/overrun/wraparound tests, audited `SAFETY_CASE.md`, and standardized repo-relative Markdown links.
 - Authored [M1_COMPLETION_REPORT.md](M1_COMPLETION_REPORT.md).
 
 ## [0.1.0] - 2026-12-21 — Phase 0: Research, Feasibility & Architecture Baseline
