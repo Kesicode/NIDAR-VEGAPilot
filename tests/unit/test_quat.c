@@ -25,6 +25,30 @@ static float quat_norm(const vp_quat_t *q) {
                  q->q[2] * q->q[2] + q->q[3] * q->q[3]);
 }
 
+static float vec3_norm(const vp_vec3_t *v) {
+    return sqrtf(v->x * v->x + v->y * v->y + v->z * v->z);
+}
+
+static float vec3_dot(const vp_vec3_t *a, const vp_vec3_t *b) {
+    return a->x * b->x + a->y * b->y + a->z * b->z;
+}
+
+static vp_vec3_t vec3_cross(const vp_vec3_t *a, const vp_vec3_t *b) {
+    vp_vec3_t out;
+    out.x = a->y * b->z - a->z * b->y;
+    out.y = a->z * b->x - a->x * b->z;
+    out.z = a->x * b->y - a->y * b->x;
+    return out;
+}
+
+typedef struct {
+    const char *label;
+    vp_quat_t q;
+    vp_vec3_t v_body;
+    vp_vec3_t v_ned_exp;
+    vp_vec3_t g_body_exp;
+} coord_ref_case_t;
+
 int main(void) {
     /* 1. Identity */
     vp_quat_t q;
@@ -297,6 +321,125 @@ int main(void) {
     VP_ASSERT_NEAR(2.0, q_mul_keep.q[VP_QUAT_X], TOL_EXACT);
     VP_ASSERT_NEAR(3.0, q_mul_keep.q[VP_QUAT_Y], TOL_EXACT);
     VP_ASSERT_NEAR(4.0, q_mul_keep.q[VP_QUAT_Z], TOL_EXACT);
+
+    /* 22. B4.1b independent DCM reference validation (combined FRD <-> NED) */
+    const double tol_vec = 1e-5;
+    const double tol_grav = 5e-5;
+    const double tol_rt = 5e-5;
+    const double tol_norm = 5e-5;
+    const double tol_basis = 1e-5;
+    const vp_vec3_t ex = { 1.0f, 0.0f, 0.0f };
+    const vp_vec3_t ey = { 0.0f, 1.0f, 0.0f };
+    const vp_vec3_t ez = { 0.0f, 0.0f, 1.0f };
+    const vp_vec3_t a_ned = { 0.0f, 0.0f, -9.80665f };
+
+    const coord_ref_case_t ref_cases[4] = {
+        {
+            "yaw=+90, pitch=+30, roll=0",
+            { { 0.68301270f, -0.18301270f, 0.18301270f, 0.68301270f } },
+            { 1.5f, -2.0f, 0.5f },
+            { 2.00000000f, 1.54903811f, -0.31698730f },
+            { -4.90332500f, 0.00000000f, 8.49280803f }
+        },
+        {
+            "yaw=+30, pitch=-20, roll=+45",
+            { { 0.86164244f, 0.40555043f, -0.05742244f, 0.29967286f } },
+            { 1.0f, 2.0f, -3.0f },
+            { -0.74452556f, 3.65263087f, -0.32244288f },
+            { 3.35407184f, 6.51615632f, 6.51615632f }
+        },
+        {
+            "yaw=-60, pitch=+35, roll=-25",
+            { { 0.83890728f, -0.03197787f, 0.35745696f, -0.40919007f } },
+            { -0.8f, 1.4f, 2.2f },
+            { 1.97851266f, 0.97029770f, 1.60748562f },
+            { -5.62486336f, -3.39495056f, 7.28049498f }
+        },
+        {
+            "yaw=+135, pitch=+15, roll=-40",
+            { { 0.31528396f, -0.24308368f, -0.26634427f, 0.87781950f } },
+            { 3.0f, -1.5f, 4.0f },
+            { -3.79184408f, 1.78071392f, 3.11463904f },
+            { -2.53814779f, -6.08880339f, 7.25635331f }
+        }
+    };
+
+    for (size_t i = 0; i < 4; ++i) {
+        const coord_ref_case_t *tc = &ref_cases[i];
+        vp_quat_t q_neg_ref = { { -tc->q.q[0], -tc->q.q[1], -tc->q.q[2], -tc->q.q[3] } };
+        vp_vec3_t v_ned_got, v_rt, g_body_got, a_body_got, g_body_neg, v_ned_neg;
+        vp_vec3_t bx, by, bz, b_cross;
+
+        (void)tc->label;
+
+        /* 1. Body-to-NED vector transformation */
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_body_to_ned(&tc->q, &tc->v_body, &v_ned_got));
+        VP_ASSERT_NEAR(tc->v_ned_exp.x, v_ned_got.x, tol_vec);
+        VP_ASSERT_NEAR(tc->v_ned_exp.y, v_ned_got.y, tol_vec);
+        VP_ASSERT_NEAR(tc->v_ned_exp.z, v_ned_got.z, tol_vec);
+
+        /* 2. NED-to-body gravity and independent stationary specific-force transformation */
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_ned_to_body(&tc->q, &g_ned, &g_body_got));
+        VP_ASSERT_NEAR(tc->g_body_exp.x, g_body_got.x, tol_grav);
+        VP_ASSERT_NEAR(tc->g_body_exp.y, g_body_got.y, tol_grav);
+        VP_ASSERT_NEAR(tc->g_body_exp.z, g_body_got.z, tol_grav);
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_ned_to_body(&tc->q, &a_ned, &a_body_got));
+        VP_ASSERT_NEAR(-tc->g_body_exp.x, a_body_got.x, tol_grav);
+        VP_ASSERT_NEAR(-tc->g_body_exp.y, a_body_got.y, tol_grav);
+        VP_ASSERT_NEAR(-tc->g_body_exp.z, a_body_got.z, tol_grav);
+
+        /* 3. Forward/inverse round-trip */
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_ned_to_body(&tc->q, &v_ned_got, &v_rt));
+        VP_ASSERT_NEAR(tc->v_body.x, v_rt.x, tol_rt);
+        VP_ASSERT_NEAR(tc->v_body.y, v_rt.y, tol_rt);
+        VP_ASSERT_NEAR(tc->v_body.z, v_rt.z, tol_rt);
+
+        /* 4 & 5. Vector and gravity magnitude preservation */
+        VP_ASSERT_NEAR(vec3_norm(&tc->v_body), vec3_norm(&v_ned_got), tol_norm);
+        VP_ASSERT_NEAR(9.80665, vec3_norm(&g_body_got), tol_norm);
+
+        /* 6. q and -q rotation equivalence */
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_body_to_ned(&q_neg_ref, &tc->v_body, &v_ned_neg));
+        VP_ASSERT_NEAR(tc->v_ned_exp.x, v_ned_neg.x, tol_rt);
+        VP_ASSERT_NEAR(tc->v_ned_exp.y, v_ned_neg.y, tol_rt);
+        VP_ASSERT_NEAR(tc->v_ned_exp.z, v_ned_neg.z, tol_rt);
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_ned_to_body(&q_neg_ref, &g_ned, &g_body_neg));
+        VP_ASSERT_NEAR(tc->g_body_exp.x, g_body_neg.x, tol_grav);
+        VP_ASSERT_NEAR(tc->g_body_exp.y, g_body_neg.y, tol_grav);
+        VP_ASSERT_NEAR(tc->g_body_exp.z, g_body_neg.z, tol_grav);
+
+        /* Basis-vector unit norm, orthogonality, and right-handedness */
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_body_to_ned(&tc->q, &ex, &bx));
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_body_to_ned(&tc->q, &ey, &by));
+        VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_body_to_ned(&tc->q, &ez, &bz));
+        VP_ASSERT_NEAR(1.0, vec3_norm(&bx), tol_basis);
+        VP_ASSERT_NEAR(1.0, vec3_norm(&by), tol_basis);
+        VP_ASSERT_NEAR(1.0, vec3_norm(&bz), tol_basis);
+        VP_ASSERT_NEAR(0.0, vec3_dot(&bx, &by), tol_basis);
+        VP_ASSERT_NEAR(0.0, vec3_dot(&by, &bz), tol_basis);
+        VP_ASSERT_NEAR(0.0, vec3_dot(&bz, &bx), tol_basis);
+        b_cross = vec3_cross(&bx, &by);
+        VP_ASSERT_NEAR(bz.x, b_cross.x, tol_basis);
+        VP_ASSERT_NEAR(bz.y, b_cross.y, tol_basis);
+        VP_ASSERT_NEAR(bz.z, b_cross.z, tol_basis);
+    }
+
+    /* 23. Non-commutative rotation composition order */
+    vp_quat_t q_zy, q_yz;
+    vp_vec3_t v_zy, v_yz;
+    VP_ASSERT_EQ_INT(VP_OK, vp_quat_mul(&qy_pos, &qp_pos, &q_zy));
+    VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_body_to_ned(&q_zy, &vx, &v_zy));
+    VP_ASSERT_NEAR(0.0, v_zy.x, tol_vec);
+    VP_ASSERT_NEAR(0.0, v_zy.y, tol_vec);
+    VP_ASSERT_NEAR(-1.0, v_zy.z, tol_vec);
+
+    VP_ASSERT_EQ_INT(VP_OK, vp_quat_mul(&qp_pos, &qy_pos, &q_yz));
+    VP_ASSERT_EQ_INT(VP_OK, vp_quat_rotate_body_to_ned(&q_yz, &vx, &v_yz));
+    VP_ASSERT_NEAR(0.0, v_yz.x, tol_vec);
+    VP_ASSERT_NEAR(1.0, v_yz.y, tol_vec);
+    VP_ASSERT_NEAR(0.0, v_yz.z, tol_vec);
+
+    VP_ASSERT_TRUE(fabsf(v_zy.y - v_yz.y) > 0.5f && fabsf(v_zy.z - v_yz.z) > 0.5f);
 
     VP_TEST_SUMMARY("test_quat");
 }
