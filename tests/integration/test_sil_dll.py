@@ -45,7 +45,6 @@ def load_sil():
     lib.vp_sil_set_attitude.argtypes = [
         ctypes.c_uint32, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_bool,
     ]
-    lib.vp_sil_set_attitude_hint.argtypes = [ctypes.c_float, ctypes.c_float, ctypes.c_float]
     lib.vp_sil_set_landed.argtypes = [ctypes.c_bool]
     lib.vp_sil_force_watchdog_trip.argtypes = [ctypes.c_bool]
     lib.vp_sil_command_arm.restype = ctypes.c_int32

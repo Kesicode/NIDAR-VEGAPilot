@@ -77,16 +77,12 @@ VP_SIL_API void vp_sil_set_attitude(uint32_t timestamp_us, float roll_deg, float
     g_sil_core.attitude.valid = valid;
 }
 
-VP_SIL_API void vp_sil_set_attitude_hint(float roll_deg, float pitch_deg, float yaw_deg) {
-    vp_sil_set_attitude(vp_hal_micros(), roll_deg, pitch_deg, yaw_deg, true);
-}
-
 VP_SIL_API void vp_sil_set_landed(bool landed) {
     vp_safety_set_landed(&g_sil_core.safety, landed);
 }
 
 VP_SIL_API void vp_sil_notify_gcs_heartbeat(void) {
-    vp_safety_notify_gcs_heartbeat(&g_sil_core.safety, vp_hal_millis());
+    vp_safety_notify_gcs_heartbeat(&g_sil_core.safety, vp_hal_micros());
 }
 
 VP_SIL_API void vp_sil_force_watchdog_trip(bool tripped) {

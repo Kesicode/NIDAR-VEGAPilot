@@ -363,3 +363,120 @@ def test_hal_motor_output_authorization_blocks_prohibited_states():
     assert st.pwm_rejected_count == 5
     assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
 
+
+def test_missing_attitude_source_cannot_arm():
+    lib = load_sil()
+    assert lib.vp_sil_init() == 0
+    lib.vp_sil_set_landed(True)
+    st = VpSilStatus()
+
+    # Feed all sensors EXCEPT explicit attitude source (stays zero-initialized valid=False)
+    t = 0
+    for _ in range(10):
+        t += 4000
+        lib.vp_sil_set_imu(t, 0.0, 0.0, -9.81, 0.0, 0.0, 0.0, True)
+        lib.vp_sil_set_battery(t, 16.0, 2.0, 95.0, True)
+        lib.vp_sil_set_rc(t, 0.0, 0.0, 0.0, 0.0, True)
+        lib.vp_sil_set_gnss(t, 28.6139, 77.2090, 215.0, 3, 12, 0.9, True)
+        lib.vp_sil_step(4000)
+
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 1  # VP_ARM_PREARM_FAIL
+    assert (st.prearm_mask & (1 << 6)) == 0  # VP_PREARM_ATT_OK clear
+    assert (st.failsafe_flags & (1 << 10)) != 0  # VP_FS_ATTITUDE_FAULT
+    assert lib.vp_sil_command_arm() == -5
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+
+def test_excessive_future_timestamp_rejected_in_sil():
+    lib = load_sil()
+    assert lib.vp_sil_init() == 0
+    st = VpSilStatus()
+
+    t = 20000
+    # Slight future timestamp (+2000 us <= 4000 us) is tolerated
+    feed_nominal_sensors(lib, t, throttle=0.0)
+    lib.vp_sil_set_imu(t + 2000, 0.0, 0.0, -9.81, 0.0, 0.0, 0.0, True)
+    lib.vp_sil_step(20000)
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 2  # VP_ARM_DISARMED
+
+    # Excessive future timestamp (+10000 us > 4000 us) is rejected
+    t += 20000
+    feed_nominal_sensors(lib, t, throttle=0.0)
+    lib.vp_sil_set_imu(t + 10000, 0.0, 0.0, -9.81, 0.0, 0.0, 0.0, True)
+    lib.vp_sil_step(20000)
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 1  # VP_ARM_PREARM_FAIL
+    assert (st.failsafe_flags & (1 << 5)) != 0  # VP_FS_IMU_FAULT
+    assert lib.vp_sil_command_arm() == -5
+
+
+def test_supervisor_ordering_and_fast_fault_latency_between_steps():
+    # 1. 50 Hz supervisor fault (low battery) detected at 40 ms boundary BEFORE fast_ctl runs
+    lib = load_sil()
+    assert lib.vp_sil_init() == 0
+    st = VpSilStatus()
+
+    t = 0
+    for _ in range(5):  # Advance to 20,000 us (supervisor tick 1)
+        t += 4000
+        feed_nominal_sensors(lib, t, throttle=0.0)
+        lib.vp_sil_step(4000)
+
+    assert lib.vp_sil_command_arm() == 0
+    lib.vp_sil_set_landed(False)
+    for _ in range(4):  # 24, 28, 32, 36 ms: armed flight at 50% throttle
+        t += 4000
+        feed_nominal_sensors(lib, t, throttle=0.5)
+        lib.vp_sil_step(4000)
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert list(st.pwm_us) == [1500, 1500, 1500, 1500]
+
+    # Inject critical battery right before 40 ms boundary; safety_sup MUST run before fast_ctl
+    t += 4000  # 40,000 us
+    feed_nominal_sensors(lib, t, throttle=0.5)
+    lib.vp_sil_set_battery(t, 13.0, 10.0, 5.0, True)
+    lib.vp_sil_step(4000)
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.arm_state == 4   # VP_ARM_FAILSAFE_ACTIVE
+    assert st.motors_allowed == 0
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]  # Zero stale fast-loop write at 40 ms!
+
+    # 2. Fast-path fault between 50 Hz supervisor invocations (e.g., at 24 ms, well before 40 ms)
+    assert lib.vp_sil_init() == 0
+    t = 0
+    for _ in range(5):  # 20,000 us
+        t += 4000
+        feed_nominal_sensors(lib, t, throttle=0.0)
+        lib.vp_sil_step(4000)
+    assert lib.vp_sil_command_arm() == 0
+    lib.vp_sil_set_landed(False)
+
+    # At 24,000 us (between 20 ms and 40 ms supervisor ticks), inject IMU fault
+    t += 4000  # 24,000 us
+    feed_nominal_sensors(lib, t, throttle=0.6)
+    lib.vp_sil_set_imu(t, 0.0, 0.0, -9.81, 0.0, 0.0, 0.0, False)
+    lib.vp_sil_step(4000)
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert st.supervisor_ticks == 1  # 50 Hz supervisor has NOT run again yet!
+    assert st.arm_state == 5         # Fast-loop gate caught IMU fault in <= 4 ms!
+    assert st.motors_allowed == 0
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+    # 3. Watchdog trip between scheduler steps immediately revokes HAL authorization
+    assert lib.vp_sil_init() == 0
+    t = 0
+    for _ in range(5):
+        t += 4000
+        feed_nominal_sensors(lib, t, throttle=0.0)
+        lib.vp_sil_step(4000)
+    assert lib.vp_sil_command_arm() == 0
+    lib.vp_sil_set_landed(False)
+    lib.vp_sil_force_watchdog_trip(True)
+    # Without even calling vp_sil_step(), raw PWM write is rejected immediately
+    assert lib.vp_sil_test_write_raw_pwm(1600, 1600, 1600, 1600) == -5
+    lib.vp_sil_get_status(ctypes.byref(st))
+    assert list(st.pwm_us) == [1000, 1000, 1000, 1000]
+
+

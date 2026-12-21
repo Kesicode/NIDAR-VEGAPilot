@@ -3,17 +3,28 @@
 #include <stddef.h>
 #include <string.h>
 
-static bool timestamp_fresh_ms(uint32_t now_us, uint32_t sample_us, uint32_t max_age_ms) {
-    /* Future timestamps due to minor scheduling skew within 1 tick are treated as 0 age */
-    uint32_t age_us = now_us - sample_us;
-    return (age_us / 1000U) <= max_age_ms;
+#define VP_HALF_U32_RANGE 0x80000000U
+
+bool vp_safety_timestamp_fresh(uint32_t now_us, uint32_t sample_us, uint32_t max_age_ms) {
+    uint32_t forward_age = now_us - sample_us;
+    if (forward_age < VP_HALF_U32_RANGE) {
+        return forward_age <= (max_age_ms * 1000U);
+    }
+
+    /* Sample appears ahead of now_us within modular half-range: permit bounded skew only */
+    uint32_t future_lead = sample_us - now_us;
+    if (future_lead > 0U && future_lead < VP_HALF_U32_RANGE) {
+        return future_lead <= VP_MAX_FUTURE_TIMESTAMP_US;
+    }
+
+    return false;
 }
 
 static bool imu_sample_healthy(uint32_t now_us, const vp_imu_sample_t *imu) {
     if (imu == NULL || !imu->valid) {
         return false;
     }
-    if (!timestamp_fresh_ms(now_us, imu->timestamp_us, VP_IMU_TIMEOUT_MS)) {
+    if (!vp_safety_timestamp_fresh(now_us, imu->timestamp_us, VP_IMU_TIMEOUT_MS)) {
         return false;
     }
     for (uint32_t i = 0U; i < 3U; ++i) {
@@ -28,7 +39,7 @@ static bool battery_sample_healthy(uint32_t now_us, const vp_battery_sample_t *b
     if (batt == NULL || !batt->valid) {
         return false;
     }
-    if (!timestamp_fresh_ms(now_us, batt->timestamp_us, VP_BATTERY_TIMEOUT_MS)) {
+    if (!vp_safety_timestamp_fresh(now_us, batt->timestamp_us, VP_BATTERY_TIMEOUT_MS)) {
         return false;
     }
     if (!isfinite(batt->voltage_v) || batt->voltage_v <= 0.0f ||
@@ -42,7 +53,7 @@ static bool rc_sample_healthy(uint32_t now_us, const vp_rc_input_t *rc) {
     if (rc == NULL || !rc->link_ok) {
         return false;
     }
-    if (!timestamp_fresh_ms(now_us, rc->timestamp_us, VP_RC_TIMEOUT_MS)) {
+    if (!vp_safety_timestamp_fresh(now_us, rc->timestamp_us, VP_RC_TIMEOUT_MS)) {
         return false;
     }
     if (!isfinite(rc->roll) || !isfinite(rc->pitch) ||
@@ -59,7 +70,7 @@ static bool gnss_sample_healthy(uint32_t now_us, const vp_gnss_sample_t *gnss) {
     if (gnss == NULL || !gnss->valid) {
         return false;
     }
-    if (!timestamp_fresh_ms(now_us, gnss->timestamp_us, VP_GNSS_TIMEOUT_MS)) {
+    if (!vp_safety_timestamp_fresh(now_us, gnss->timestamp_us, VP_GNSS_TIMEOUT_MS)) {
         return false;
     }
     if (!isfinite(gnss->lat_deg) || !isfinite(gnss->lon_deg) || !isfinite(gnss->alt_m)) {
@@ -76,7 +87,7 @@ static bool attitude_sample_healthy(uint32_t now_us, const vp_attitude_t *att) {
     if (att == NULL || !att->valid) {
         return false;
     }
-    if (!timestamp_fresh_ms(now_us, att->timestamp_us, VP_ATTITUDE_TIMEOUT_MS)) {
+    if (!vp_safety_timestamp_fresh(now_us, att->timestamp_us, VP_ATTITUDE_TIMEOUT_MS)) {
         return false;
     }
     if (!isfinite(att->roll_deg) || !isfinite(att->pitch_deg) || !isfinite(att->yaw_deg)) {
@@ -99,9 +110,60 @@ void vp_safety_init(vp_safety_ctx_t *ctx) {
     ctx->landed = true;
 }
 
+void vp_safety_fast_check(
+    vp_safety_ctx_t *ctx,
+    uint32_t now_us,
+    const vp_imu_sample_t *imu,
+    const vp_rc_input_t *rc,
+    const vp_attitude_t *att,
+    bool watchdog_tripped
+) {
+    if (ctx == NULL) {
+        return;
+    }
+    if (ctx->arm_state != VP_ARM_ARMED && ctx->arm_state != VP_ARM_FAILSAFE_ACTIVE) {
+        return;
+    }
+
+    uint32_t fast_fs = VP_FS_NONE;
+    if (!imu_sample_healthy(now_us, imu)) {
+        fast_fs |= VP_FS_IMU_FAULT;
+    }
+    if (!attitude_sample_healthy(now_us, att)) {
+        fast_fs |= VP_FS_ATTITUDE_FAULT;
+    } else if (fabsf(att->roll_deg) > VP_MAX_SAFE_TILT_DEG ||
+               fabsf(att->pitch_deg) > VP_MAX_SAFE_TILT_DEG) {
+        fast_fs |= VP_FS_ATTITUDE_LIMIT;
+    }
+    if (!rc_sample_healthy(now_us, rc)) {
+        fast_fs |= VP_FS_RC_LOSS;
+    }
+    if (watchdog_tripped) {
+        fast_fs |= VP_FS_WATCHDOG;
+    }
+
+    if (fast_fs == VP_FS_NONE) {
+        return;
+    }
+
+    ctx->failsafe_flags |= fast_fs;
+    ctx->latched_failsafes |= fast_fs;
+
+    if ((fast_fs & (VP_FS_WATCHDOG | VP_FS_ATTITUDE_LIMIT | VP_FS_IMU_FAULT | VP_FS_ATTITUDE_FAULT)) != 0U) {
+        ctx->arm_state = VP_ARM_EMERGENCY_STOP;
+        ctx->flight_mode = VP_MODE_EMERGENCY_STOP;
+        return;
+    }
+
+    if ((fast_fs & VP_FS_RC_LOSS) != 0U && ctx->arm_state == VP_ARM_ARMED) {
+        ctx->arm_state = VP_ARM_FAILSAFE_ACTIVE;
+        ctx->flight_mode = VP_MODE_LAND;
+    }
+}
+
 void vp_safety_update(
     vp_safety_ctx_t *ctx,
-    uint32_t now_ms,
+    uint32_t now_us,
     const vp_imu_sample_t *imu,
     const vp_battery_sample_t *batt,
     const vp_rc_input_t *rc,
@@ -113,7 +175,6 @@ void vp_safety_update(
         return;
     }
 
-    uint32_t now_us = now_ms * 1000U;
     uint32_t fs = VP_FS_NONE;
     uint32_t prearm = 0U;
 
@@ -151,8 +212,9 @@ void vp_safety_update(
         fs |= VP_FS_RC_LOSS;
     }
 
-    /* 4. GCS link timeout (if GCS link has ever been seen) */
-    if (ctx->gcs_link_seen && (now_ms - ctx->last_gcs_heartbeat_ms) > VP_GCS_TIMEOUT_MS) {
+    /* 4. GCS link timeout (wraparound-safe microsecond comparison; rejects future skew) */
+    if (ctx->gcs_link_seen &&
+        !vp_safety_timestamp_fresh(now_us, ctx->last_gcs_heartbeat_us, VP_GCS_TIMEOUT_MS)) {
         fs |= VP_FS_GCS_LOSS;
     }
 
@@ -162,7 +224,7 @@ void vp_safety_update(
         fs |= VP_FS_GNSS_LOSS;
     }
 
-    /* 6. Attitude health & tilt safety limit */
+    /* 6. Attitude health & tilt safety limit (no zero-initialized default permitted) */
     bool att_ok = attitude_sample_healthy(now_us, att);
     if (att_ok) {
         prearm |= VP_PREARM_ATT_OK;
@@ -317,12 +379,12 @@ vp_status_t vp_safety_clear_emergency_stop(vp_safety_ctx_t *ctx) {
     return VP_OK;
 }
 
-void vp_safety_notify_gcs_heartbeat(vp_safety_ctx_t *ctx, uint32_t now_ms) {
+void vp_safety_notify_gcs_heartbeat(vp_safety_ctx_t *ctx, uint32_t now_us) {
     if (ctx == NULL) {
         return;
     }
     ctx->gcs_link_seen = true;
-    ctx->last_gcs_heartbeat_ms = now_ms;
+    ctx->last_gcs_heartbeat_us = now_us;
 }
 
 void vp_safety_set_landed(vp_safety_ctx_t *ctx, bool landed) {

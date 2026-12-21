@@ -29,14 +29,15 @@
 #define VP_HEARTBEAT_PERIOD_US    (1000000U / VP_HEARTBEAT_LOOP_HZ)
 
 /* Safety & failsafe thresholds */
-#define VP_WATCHDOG_TIMEOUT_MS    50U
-#define VP_RC_TIMEOUT_MS          1000U
-#define VP_GCS_TIMEOUT_MS         3000U
-#define VP_GNSS_TIMEOUT_MS        2000U
-#define VP_BATTERY_TIMEOUT_MS     2000U
-#define VP_ATTITUDE_TIMEOUT_MS    50U
-#define VP_IMU_TIMEOUT_MS         20U
-#define VP_THROTTLE_ARM_MAX       0.05f
+#define VP_WATCHDOG_TIMEOUT_MS     50U
+#define VP_RC_TIMEOUT_MS           1000U
+#define VP_GCS_TIMEOUT_MS          3000U
+#define VP_GNSS_TIMEOUT_MS         2000U
+#define VP_BATTERY_TIMEOUT_MS      2000U
+#define VP_ATTITUDE_TIMEOUT_MS     50U
+#define VP_IMU_TIMEOUT_MS          20U
+#define VP_MAX_FUTURE_TIMESTAMP_US 4000U   /* Bounded 1-fast-tick skew tolerance */
+#define VP_THROTTLE_ARM_MAX        0.05f
 #define VP_BATT_ARM_MIN_V         14.0f   /* 4S LiPo safe pre-arm minimum */
 #define VP_BATT_WARN_V            14.2f   /* ~3.55 V/cell */
 #define VP_BATT_CRIT_V            13.4f   /* ~3.35 V/cell */
