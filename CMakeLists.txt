@@ -21,6 +21,7 @@ add_library(vegapilot_core STATIC
     firmware/estimator/vp_quat.c
     firmware/estimator/vp_mahony.c
     firmware/estimator/vp_estimator_pipeline.c
+    firmware/control/vp_attitude_ctl.c
     firmware/sensors/vp_imu.c
     firmware/drivers/vp_imu_driver.c
     firmware/drivers/vp_imu_sim_driver.c
@@ -31,6 +32,7 @@ add_library(vegapilot_core STATIC
 target_include_directories(vegapilot_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/core
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/estimator
+    ${CMAKE_CURRENT_SOURCE_DIR}/firmware/control
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/sensors
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/drivers
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/hal
@@ -69,6 +71,7 @@ if(VEGAPILOT_TARGET STREQUAL "SIM")
         test_quat
         test_mahony
         test_estimator_pipeline
+        test_attitude_ctl
         test_imu
         test_imu_driver
         test_mixer
