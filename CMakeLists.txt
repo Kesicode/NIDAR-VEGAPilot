@@ -19,6 +19,7 @@ add_library(vegapilot_core STATIC
     firmware/core/vp_core.c
     firmware/core/vp_scheduler.c
     firmware/estimator/vp_quat.c
+    firmware/sensors/vp_imu.c
     firmware/mixer/vp_mixer.c
     firmware/failsafe/vp_arming.c
 )
@@ -26,6 +27,7 @@ add_library(vegapilot_core STATIC
 target_include_directories(vegapilot_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/core
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/estimator
+    ${CMAKE_CURRENT_SOURCE_DIR}/firmware/sensors
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/hal
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/mixer
     ${CMAKE_CURRENT_SOURCE_DIR}/firmware/failsafe
@@ -60,6 +62,7 @@ if(VEGAPILOT_TARGET STREQUAL "SIM")
     set(VP_UNIT_TESTS
         test_scheduler
         test_quat
+        test_imu
         test_mixer
         test_arming
         test_hal_sim
