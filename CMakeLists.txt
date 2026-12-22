@@ -20,6 +20,7 @@ add_library(vegapilot_core STATIC
     firmware/core/vp_scheduler.c
     firmware/estimator/vp_quat.c
     firmware/estimator/vp_mahony.c
+    firmware/estimator/vp_estimator_pipeline.c
     firmware/sensors/vp_imu.c
     firmware/drivers/vp_imu_driver.c
     firmware/drivers/vp_imu_sim_driver.c
@@ -67,6 +68,7 @@ if(VEGAPILOT_TARGET STREQUAL "SIM")
         test_scheduler
         test_quat
         test_mahony
+        test_estimator_pipeline
         test_imu
         test_imu_driver
         test_mixer
